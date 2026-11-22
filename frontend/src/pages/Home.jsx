@@ -18,6 +18,7 @@ import FilterSidebar from '../components/FilterSidebar';
 import { productService } from '../api/services/productService';
 import CategoryDirectory from '../components/CategoryDirectory';
 import TagDirectory from '../components/TagDirectory';
+import TagSidebar from '../components/TagSidebar';
 import { UNTAGGED_TAG_ID } from '../utils/tagConstants';
 import { getOptimizedImageUrl } from '../utils/imageUtils';
 
@@ -1181,7 +1182,23 @@ export default function Home() {
 
                                 <div className={isProductView ? "px-3 sm:px-0 pt-3 sm:pt-0 pb-10" : ""}>
                                     <div className="flex gap-4 items-start">
-                                <div className="hidden lg:block">
+                                <div className="hidden lg:block w-64 flex-shrink-0">
+                                    {/* Product tags as a Zepto-style vertical list.
+                                        Mobile keeps the circular TagDirectory rail. */}
+                                    {filterOptions?.tag_groups?.some(g => (g.tags || []).length > 0) && (
+                                        <div className="mb-3 rounded-xl border border-gray-200 bg-white overflow-hidden">
+                                            <TagSidebar
+                                                tagGroups={filterOptions.tag_groups}
+                                                selectedTags={selectedTags}
+                                                untaggedCount={untaggedCount}
+                                                isLoading={loadingFilters}
+                                                onSelectTag={(tag) => {
+                                                    const isSelected = selectedTags.includes(tag.id) || selectedTags.includes(String(tag.id));
+                                                    setSelectedTags(isSelected ? [] : [tag.id]);
+                                                }}
+                                            />
+                                        </div>
+                                    )}
                                     <FilterSidebar
                                         categoryId={selectedCategory}
                                         filterOptions={filterOptions}
