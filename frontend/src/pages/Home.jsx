@@ -19,6 +19,7 @@ import { productService } from '../api/services/productService';
 import CategoryDirectory from '../components/CategoryDirectory';
 import TagDirectory from '../components/TagDirectory';
 import TagSidebar from '../components/TagSidebar';
+import BrandFilterRow from '../components/BrandFilterRow';
 import { UNTAGGED_TAG_ID } from '../utils/tagConstants';
 import { getOptimizedImageUrl } from '../utils/imageUtils';
 
@@ -1212,6 +1213,15 @@ export default function Home() {
                                 </div>
 
                                 <div className="flex-1 min-w-0">
+                                    {/* Brands belong with the products they filter,
+                                        so they sit here as a chip row rather than in
+                                        the sidebar. */}
+                                    <BrandFilterRow
+                                        brands={filterOptions?.brands || []}
+                                        selectedBrands={selectedBrands}
+                                        onBrandChange={handleBrandFilterChange}
+                                        isLoading={loadingFilters}
+                                    />
                                     {selectedTags.length > 0 && selectedCategory === 'all' && (
                                         <div className="flex items-center gap-2 mb-4 px-2 sm:px-0">
                                             <span className="text-sm font-medium text-gray-700">Viewing filtered products</span>

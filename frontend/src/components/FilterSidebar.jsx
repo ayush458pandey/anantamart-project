@@ -305,49 +305,6 @@ function FilterContent({
                             </div>
                         )}
 
-                        {/* Brands Filter */}
-                        {filterOptions?.brands && filterOptions.brands.length > 0 && (
-                            <div className="pb-4">
-                                <button
-                                    onClick={() => toggleSection('brands')}
-                                    className="w-full flex items-center justify-between mb-3 text-left"
-                                >
-                                    <h4 className="font-bold text-gray-800">Brands</h4>
-                                    {expandedSections.brands ? (
-                                        <ChevronUp className="w-4 h-4 text-gray-500" />
-                                    ) : (
-                                        <ChevronDown className="w-4 h-4 text-gray-500" />
-                                    )}
-                                </button>
-
-                                {expandedSections.brands && (
-                                    <div className="space-y-2 max-h-60 overflow-y-auto">
-                                        {filterOptions.brands.map(brand => (
-                                            <label
-                                                key={brand.name}
-                                                className={`flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded transition-colors ${
-                                                    brand.is_unbranded ? 'border-t border-gray-100 mt-1 pt-2' : ''
-                                                }`}
-                                            >
-                                                <input
-                                                    type="checkbox"
-                                                    checked={selectedBrands.includes(brand.name)}
-                                                    onChange={() => handleBrandToggle(brand.name)}
-                                                    className="w-4 h-4 text-emerald-600 border-gray-300 rounded focus:ring-emerald-500"
-                                                />
-                                                <span className={`flex-1 text-sm ${brand.is_unbranded ? 'text-gray-500 italic' : 'text-gray-700'}`}>
-                                                    {brand.is_unbranded ? 'Unbranded (No Brand)' : brand.name}
-                                                </span>
-                                                <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
-                                                    {brand.count}
-                                                </span>
-                                            </label>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
                         {/* Tag Groups Filters */}
                         {filterOptions?.tag_groups?.map(group => (
                             <div key={group.id} className="pb-4">
@@ -390,8 +347,7 @@ function FilterContent({
                         ))}
 
                         {/* No Filters Available */}
-                        {(!filterOptions?.brands || filterOptions.brands.length === 0) &&
-                            (!filterOptions?.subcategories || filterOptions.subcategories.length === 0) &&
+                        {(!filterOptions?.subcategories || filterOptions.subcategories.length === 0) &&
                             (!filterOptions?.tag_groups || filterOptions.tag_groups.length === 0) && (
                                 <div className="text-center py-8 text-gray-500">
                                     <Filter className="w-12 h-12 mx-auto mb-2 text-gray-300" />
