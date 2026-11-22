@@ -182,72 +182,151 @@ export default function BrandPage({ brand, allProducts = [], onBack, onProductCl
                     </div>
                 )}
 
-                {/* Subcategory tiles: the landing view for a brand that spans
-                    more than one subcategory. */}
+                {/* Subcategory navigation for a brand that spans more than one
+                    subcategory. Desktop: Zepto-style vertical list in a left
+                    rail. Mobile: the existing tile grid, unchanged. */}
                 {!loading && !error && showTiles && (
-                    <div className="mb-5">
-                        <div className="flex items-center justify-between mb-3 px-1">
-                            <h2 className="text-sm sm:text-base font-bold text-gray-800">
-                                Shop {brand.name} by Category
-                            </h2>
-                            {activeGroup && (
+                    <div className="mb-5 flex gap-4 items-start">
+                        <div className="hidden lg:block w-64 flex-shrink-0">
+                            <div className="rounded-xl border border-gray-200 bg-white overflow-hidden">
+                                <nav aria-label={`Shop ${brand.name} by Category`} className="w-full">
+                                    <div className="flex items-center justify-between px-3 pb-2">
+                                        <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                                            Shop by Category
+                                        </h3>
+                                        {activeGroup && (
+                                            <button
+                                                onClick={() => setActiveGroupId(null)}
+                                                className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700"
+                                            >
+                                                Show all
+                                            </button>
+                                        )}
+                                    </div>
+                                    <ul className="space-y-0.5">
+                                        <li>
+                                            <button
+                                                onClick={() => setActiveGroupId(null)}
+                                                aria-current={activeGroupId === null ? 'true' : undefined}
+                                                className={`group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors ${
+                                                    activeGroupId === null
+                                                        ? 'bg-emerald-50 text-emerald-800'
+                                                        : 'text-gray-700 hover:bg-gray-50'
+                                                }`}
+                                            >
+                                                <span className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg border bg-white ${activeGroupId === null ? 'border-emerald-200' : 'border-gray-200'}`}>
+                                                    <LayoutGrid className={`h-4 w-4 ${activeGroupId === null ? 'text-emerald-600' : 'text-gray-400'}`} />
+                                                </span>
+                                                <span className="min-w-0 flex-1">
+                                                    <span className={`block truncate text-sm ${activeGroupId === null ? 'font-semibold' : 'font-medium'}`}>
+                                                        All Products
+                                                    </span>
+                                                    <span className="block text-[11px] text-gray-500">
+                                                        {productCount} {productCount === 1 ? 'item' : 'items'}
+                                                    </span>
+                                                </span>
+                                                <ChevronRight className={`h-4 w-4 flex-shrink-0 ${activeGroupId === null ? 'text-emerald-600' : 'text-gray-300'}`} />
+                                            </button>
+                                        </li>
+                                        {groups.map((group) => {
+                                            const isActive = activeGroupId === group.id;
+                                            return (
+                                                <li key={group.id}>
+                                                    <button
+                                                        onClick={() => setActiveGroupId(group.id)}
+                                                        aria-current={isActive ? 'true' : undefined}
+                                                        className={`group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors ${
+                                                            isActive
+                                                                ? 'bg-emerald-50 text-emerald-800'
+                                                                : 'text-gray-700 hover:bg-gray-50'
+                                                        }`}
+                                                    >
+                                                        <span className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg border bg-white ${isActive ? 'border-emerald-200' : 'border-gray-200'}`}>
+                                                            <Package className={`h-4 w-4 ${isActive ? 'text-emerald-600' : 'text-gray-400'}`} />
+                                                        </span>
+                                                        <span className="min-w-0 flex-1">
+                                                            <span className={`block truncate text-sm ${isActive ? 'font-semibold' : 'font-medium'}`}>
+                                                                {group.name}
+                                                            </span>
+                                                            <span className="block text-[11px] text-gray-500">
+                                                                {group.count} {group.count === 1 ? 'item' : 'items'}
+                                                            </span>
+                                                        </span>
+                                                        <ChevronRight className={`h-4 w-4 flex-shrink-0 ${isActive ? 'text-emerald-600' : 'text-gray-300 group-hover:translate-x-0.5'}`} />
+                                                    </button>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                </nav>
+                            </div>
+                        </div>
+
+                        {/* Mobile keeps the tile grid. */}
+                        <div className="flex-1 min-w-0 lg:hidden">
+                            <div className="flex items-center justify-between mb-3 px-1">
+                                <h2 className="text-sm sm:text-base font-bold text-gray-800">
+                                    Shop {brand.name} by Category
+                                </h2>
+                                {activeGroup && (
+                                    <button
+                                        onClick={() => setActiveGroupId(null)}
+                                        className="text-xs font-semibold text-emerald-600 hover:text-emerald-700"
+                                    >
+                                        Show all
+                                    </button>
+                                )}
+                            </div>
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
                                 <button
                                     onClick={() => setActiveGroupId(null)}
-                                    className="text-xs font-semibold text-emerald-600 hover:text-emerald-700"
+                                    className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
+                                        activeGroupId === null
+                                            ? 'border-emerald-500 bg-emerald-50'
+                                            : 'border-gray-200 bg-white hover:border-emerald-300'
+                                    }`}
                                 >
-                                    Show all
+                                    <span className="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center flex-shrink-0">
+                                        <LayoutGrid className="w-4 h-4" />
+                                    </span>
+                                    <span className="min-w-0">
+                                        <span className="block text-sm font-semibold text-gray-900 truncate">
+                                            All Products
+                                        </span>
+                                        <span className="block text-xs text-gray-500">
+                                            {productCount} {productCount === 1 ? 'item' : 'items'}
+                                        </span>
+                                    </span>
                                 </button>
-                            )}
-                        </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3">
-                            <button
-                                onClick={() => setActiveGroupId(null)}
-                                className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
-                                    activeGroupId === null
-                                        ? 'border-emerald-500 bg-emerald-50'
-                                        : 'border-gray-200 bg-white hover:border-emerald-300'
-                                }`}
-                            >
-                                <span className="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center flex-shrink-0">
-                                    <LayoutGrid className="w-4 h-4" />
-                                </span>
-                                <span className="min-w-0">
-                                    <span className="block text-sm font-semibold text-gray-900 truncate">
-                                        All Products
-                                    </span>
-                                    <span className="block text-xs text-gray-500">
-                                        {productCount} {productCount === 1 ? 'item' : 'items'}
-                                    </span>
-                                </span>
-                            </button>
 
-                            {groups.map((group) => {
-                                const isActive = activeGroupId === group.id;
-                                return (
-                                    <button
-                                        key={group.id}
-                                        onClick={() => setActiveGroupId(group.id)}
-                                        className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
-                                            isActive
-                                                ? 'border-emerald-500 bg-emerald-50'
-                                                : 'border-gray-200 bg-white hover:border-emerald-300'
-                                        }`}
-                                    >
-                                        <span className="w-9 h-9 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center flex-shrink-0">
-                                            <Package className="w-4 h-4" />
-                                        </span>
-                                        <span className="min-w-0 flex-1">
-                                            <span className="block text-sm font-semibold text-gray-900 truncate">
-                                                {group.name}
+                                {groups.map((group) => {
+                                    const isActive = activeGroupId === group.id;
+                                    return (
+                                        <button
+                                            key={group.id}
+                                            onClick={() => setActiveGroupId(group.id)}
+                                            className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
+                                                isActive
+                                                    ? 'border-emerald-500 bg-emerald-50'
+                                                    : 'border-gray-200 bg-white hover:border-emerald-300'
+                                            }`}
+                                        >
+                                            <span className="w-9 h-9 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center flex-shrink-0">
+                                                <Package className="w-4 h-4" />
                                             </span>
-                                            <span className="block text-xs text-gray-500">
-                                                {group.count} {group.count === 1 ? 'item' : 'items'}
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block text-sm font-semibold text-gray-900 truncate">
+                                                    {group.name}
+                                                </span>
+                                                <span className="block text-xs text-gray-500">
+                                                    {group.count} {group.count === 1 ? 'item' : 'items'}
+                                                </span>
                                             </span>
-                                        </span>
-                                        <ChevronRight className="w-4 h-4 text-gray-400 flex-shrink-0" />
-                                    </button>
-                                );
-                            })}
+                                            <ChevronRight className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </div>
                     </div>
                 )}
