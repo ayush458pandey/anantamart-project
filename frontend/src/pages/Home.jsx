@@ -13,7 +13,6 @@ import { useCart } from '../context/useCart';
 import ProductCard from '../components/ProductCard';
 
 import SubcategoryGrid from '../components/SubcategoryGrid';
-import SubcategorySidebar from '../components/SubcategorySidebar';
 import BrandGrid from '../components/BrandGrid';
 import FilterSidebar from '../components/FilterSidebar';
 import { productService } from '../api/services/productService';
@@ -936,41 +935,26 @@ export default function Home() {
                 />
             </div>
 
-            {/* Subcategory navigation.
-                Desktop: Zepto-style vertical list in the left rail, with the
-                filter panel beneath it. Mobile: unchanged tile grid. */}
+            {/* Subcategory Grid */}
             {selectedCategory !== 'all' && showSubcategoryView && subcategories.length > 0 && !searchQuery && (
                 <div className="mb-6">
                     <div className="flex gap-4 items-start">
-                        <div className="hidden lg:block w-64 flex-shrink-0">
-                            <div className="rounded-xl border border-gray-200 bg-white overflow-hidden">
-                                <SubcategorySidebar
-                                    subcategories={subcategories}
-                                    selectedSubcategoryId={selectedSubcategory}
-                                    onSelect={(subcat) => selectSubcategory(subcat.id)}
-                                    onViewAll={() => setShowSubcategoryView(false)}
-                                    isLoading={loadingSubcategories}
-                                />
-                            </div>
-                            <div className="mt-3">
-                                <FilterSidebar
-                                    categoryId={selectedCategory}
-                                    filterOptions={filterOptions}
-                                    selectedBrands={selectedBrands}
-                                    selectedSubcategories={activeFilterSubcategories}
-                                    selectedTags={selectedTags}
-                                    onBrandChange={handleBrandFilterChange}
-                                    onSubcategoryChange={handleSubcategoryFilterChange}
-                                    onTagChange={handleTagFilterChange}
-                                    onClearAll={clearAllFilters}
-                                    isLoading={loadingFilters}
-                                />
-                            </div>
+                        <div className="hidden lg:block">
+                            <FilterSidebar
+                                categoryId={selectedCategory}
+                                filterOptions={filterOptions}
+                                selectedBrands={selectedBrands}
+                                selectedSubcategories={activeFilterSubcategories}
+                                selectedTags={selectedTags}
+                                onBrandChange={handleBrandFilterChange}
+                                onSubcategoryChange={handleSubcategoryFilterChange}
+                                onTagChange={handleTagFilterChange}
+                                onClearAll={clearAllFilters}
+                                isLoading={loadingFilters}
+                            />
                         </div>
 
-                        {/* Mobile keeps the tile grid; the desktop rail above
-                            replaces it at lg and up. */}
-                        <div className="flex-1 min-w-0 lg:hidden">
+                        <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between mb-3 px-1">
                                 <h3 className="text-sm sm:text-base font-bold text-gray-700">Browse by Subcategory</h3>
                                 <button
