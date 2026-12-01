@@ -33,41 +33,47 @@ export default function Layout() {
             {/* Header */}
             <header className="sticky top-0 bg-white shadow-md z-40">
                 <div className="bg-[#5b0f75] text-white">
-                    <div className="max-w-7xl mx-auto h-9 px-3 sm:px-4 flex items-center justify-between gap-4 text-xs">
-                        <p className="hidden md:flex items-center whitespace-nowrap font-medium">
-                            Since 1977 · Manufacturer &amp; wholesaler | Office and School stationery
+                    <div className="max-w-7xl mx-auto flex min-h-11 items-center justify-between gap-2 px-3 text-[11px] sm:h-9 sm:px-4 sm:text-xs">
+                        <p className="min-w-0 flex-1 truncate font-medium">
+                            <span className="sm:hidden">B2B Wholesale</span>
+                            <span className="hidden sm:inline">B2B Wholesale Platform</span>
                         </p>
 
-                        <nav className="flex items-center justify-end gap-3 sm:gap-5 w-full md:w-auto" aria-label="Utility navigation">
+                        <nav className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-3 lg:gap-5" aria-label="Utility navigation">
                             <a
-                                href="tel:+918007380074"
-                                className="hidden lg:flex items-center gap-1.5 hover:text-purple-100"
-                                aria-label="Call 80073 80074"
+                                href="tel:+916291467226"
+                                className="flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:h-9 sm:w-auto sm:gap-1.5 sm:px-1"
+                                aria-label="Call 6291467226"
+                                title="Call 6291467226"
                             >
-                                <Phone className="w-3.5 h-3.5" />
-                                <span>80073 80074</span>
+                                <Phone className="h-4 w-4" aria-hidden="true" />
+                                <span className="hidden lg:inline">6291467226</span>
                             </a>
 
                             <a
-                                href="https://wa.me/918007380074"
+                                href="https://wa.me/916291467226"
                                 target="_blank"
                                 rel="noreferrer"
-                                className="hidden sm:flex items-center gap-1.5 hover:text-purple-100"
+                                className="flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:h-9 sm:w-auto sm:gap-1.5 sm:px-1"
+                                aria-label="Chat with us on WhatsApp"
+                                title="WhatsApp"
                             >
-                                <MessageCircle className="w-3.5 h-3.5" />
-                                <span>WhatsApp</span>
+                                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                                <span className="hidden sm:inline">WhatsApp</span>
                             </a>
 
                             <button
                                 type="button"
                                 onClick={() => navigate('/orders')}
-                                className="hidden sm:flex items-center gap-1.5 hover:text-purple-100"
+                                className="flex h-11 items-center justify-center gap-1 rounded-full px-2 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:h-9 sm:gap-1.5 sm:px-1"
+                                aria-label="Track orders and enquiries"
                             >
-                                <PackageCheck className="w-3.5 h-3.5" />
-                                <span>Track enquiry</span>
+                                <PackageCheck className="h-4 w-4" aria-hidden="true" />
+                                <span className="sm:hidden">Track</span>
+                                <span className="hidden sm:inline">Track enquiry</span>
                             </button>
 
-                            <div className="hidden lg:flex items-center gap-2" aria-label="Language">
+                            <div className="hidden items-center gap-2 border-l border-white/20 pl-3 lg:flex" aria-label="Language">
                                 <Languages className="w-3.5 h-3.5" />
                                 <button type="button" className="hover:text-purple-100">English</button>
                                 <button type="button" className="hover:text-purple-100">हिंदी</button>
