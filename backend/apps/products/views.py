@@ -10,9 +10,13 @@ from core.permissions import IsAdminOrReadOnly
 from .models import Product, Category, Subcategory, Brand, TagGroup, ProductTag
 from .serializers import ProductSerializer, CategorySerializer, SubcategorySerializer, BrandSerializer, TagGroupSerializer
 
+ACTIVE_BRAND_OR_UNBRANDED = Q(brand_ref__isnull=True) | Q(brand_ref__is_active=True)
+
 
 class ProductViewSet(viewsets.ModelViewSet):
-    queryset = Product.objects.filter(is_active=True).select_related(
+    queryset = Product.objects.filter(is_active=True).filter(
+        ACTIVE_BRAND_OR_UNBRANDED
+    ).select_related(
         'category', 'subcategory', 'brand_ref'
     ).prefetch_related('tiers', 'images', 'tags__group', 'variants')
     serializer_class = ProductSerializer
@@ -108,7 +112,10 @@ class ProductViewSet(viewsets.ModelViewSet):
             return Response({'error': 'category parameter is required'}, status=400)
         
         # Base queryset for products in this category
-        products = Product.objects.filter(category_id=category_id, is_active=True)
+        products = Product.objects.filter(
+            category_id=category_id,
+            is_active=True,
+        ).filter(ACTIVE_BRAND_OR_UNBRANDED)
         
         # Parse subcategory IDs
         subcategory_list = []
@@ -140,7 +147,13 @@ class ProductViewSet(viewsets.ModelViewSet):
             category_id=category_id,
             is_active=True
         ).annotate(
-            count=Count('products', filter=Q(products__is_active=True))
+            count=Count(
+                'products',
+                filter=Q(products__is_active=True) & (
+                    Q(products__brand_ref__isnull=True) |
+                    Q(products__brand_ref__is_active=True)
+                )
+            )
         ).order_by('name')
         
         # Resolve the full Brand records so the UI can render logos. The legacy
