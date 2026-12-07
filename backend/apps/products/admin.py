@@ -3,7 +3,9 @@ from collections import OrderedDict
 from django import forms
 from django.contrib import admin
 from django.contrib import messages
+from django.db.models import Q
 from django.shortcuts import render
+from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 from .models import Category, Product, PriceTier, ProductImage, Subcategory, Brand, TagGroup, ProductTag, ProductVariant
 
@@ -54,6 +56,46 @@ class SubcategoryAdmin(admin.ModelAdmin):
     list_editable = ['is_active']
     fields = ['name', 'category', 'description', 'image', 'icon_name', 'is_active']
 
+class BrandProductInline(admin.TabularInline):
+    """Read-only list of the products linked to a brand.
+
+    Products reach a brand two ways: the ``brand_ref`` FK (current) and the
+    legacy ``brand`` text field (kept for backward compatibility). Both are
+    shown so a brand never looks empty just because a product was linked
+    through the old field.
+    """
+    model = Product
+    extra = 0
+    can_delete = False
+    fields = ['product_name', 'sku', 'category', 'stock', 'is_active']
+    readonly_fields = ['product_name', 'sku', 'category', 'stock', 'is_active']
+    verbose_name = 'Product'
+    verbose_name_plural = 'Products in this brand'
+
+    def get_formset(self, request, obj=None, **kwargs):
+        # Remember the brand so get_queryset can scope the inline to it.
+        self.parent_obj = obj
+        return super().get_formset(request, obj, **kwargs)
+
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request)
+        brand = getattr(self, 'parent_obj', None)
+        if brand is None:
+            return queryset.none()
+        return queryset.filter(
+            Q(brand_ref=brand) |
+            Q(brand_ref__isnull=True, brand__iexact=brand.name)
+        ).select_related('category')
+
+    @admin.display(description='Product')
+    def product_name(self, obj):
+        url = reverse('admin:products_product_change', args=[obj.pk])
+        return format_html('<a href="{}">{}</a>', url, obj.name)
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Brand)
 class BrandAdmin(admin.ModelAdmin):
     list_display = ['name', 'slug', 'is_active', 'created_at']
@@ -62,6 +104,7 @@ class BrandAdmin(admin.ModelAdmin):
     list_editable = ['is_active']
     prepopulated_fields = {'slug': ('name',)}
     fields = ['name', 'slug', 'logo', 'description', 'is_active']
+    inlines = [BrandProductInline]
 
 class ProductImageInline(admin.TabularInline):
     model = ProductImage
