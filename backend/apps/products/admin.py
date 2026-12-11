@@ -3,6 +3,7 @@ from collections import OrderedDict
 from django import forms
 from django.contrib import admin
 from django.contrib import messages
+from django.core.cache import cache
 from django.db.models import Q
 from django.shortcuts import render
 from django.urls import reverse
@@ -46,6 +47,41 @@ class CategoryAdmin(admin.ModelAdmin):
     list_display = ['name', 'short_name', 'is_active', 'created_at']
     list_filter = ['is_active']
     search_fields = ['name', 'short_name', 'description']
+    list_editable = ['is_active']
+    actions = ['activate_categories', 'deactivate_categories']
+
+    @admin.action(description="✅ Activate selected categories")
+    def activate_categories(self, request, queryset):
+        updated = queryset.update(is_active=True)
+        self._clear_category_cache()
+        self.message_user(request, f"Activated {updated} category(ies).", messages.SUCCESS)
+
+    @admin.action(description="🚫 Deactivate selected categories (hide from storefront)")
+    def deactivate_categories(self, request, queryset):
+        updated = queryset.update(is_active=False)
+        self._clear_category_cache()
+        self.message_user(
+            request,
+            f"Deactivated {updated} category(ies). Their products are hidden from the storefront.",
+            messages.SUCCESS,
+        )
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        self._clear_category_cache()
+
+    def delete_model(self, request, obj):
+        super().delete_model(request, obj)
+        self._clear_category_cache()
+
+    def delete_queryset(self, request, queryset):
+        super().delete_queryset(request, queryset)
+        self._clear_category_cache()
+
+    @staticmethod
+    def _clear_category_cache():
+        """Drop the cached /categories/ response so changes show immediately."""
+        cache.clear()
 
 @admin.register(Subcategory)
 class SubcategoryAdmin(admin.ModelAdmin):

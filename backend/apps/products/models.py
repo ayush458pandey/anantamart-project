@@ -1,4 +1,7 @@
+from django.core.cache import cache
 from django.db import models
+from django.db.models.signals import post_delete, post_save
+from django.dispatch import receiver
 from django.utils.text import slugify
 from decimal import Decimal
 
@@ -397,3 +400,12 @@ class ProductVariant(models.Model):
         if mrp and mrp > 0:
             return round(((mrp - self.effective_base_price) / mrp) * 100)
         return 0
+
+
+# --- Cache invalidation -----------------------------------------------------
+# The storefront caches /categories/ and /products/ for 5 minutes. Toggling a
+# category (including the admin list checkbox, which skips save_model) must
+# take effect immediately, so drop the cache whenever a category changes.
+@receiver([post_save, post_delete], sender=Category)
+def _clear_catalogue_cache_on_category_change(sender, **kwargs):
+    cache.clear()
