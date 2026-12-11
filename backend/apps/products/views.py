@@ -41,7 +41,13 @@ class ProductViewSet(viewsets.ModelViewSet):
         Supports comma-separated values: ?brands=Samsung,Apple&subcategories=1,2
         """
         queryset = super().get_queryset()
-        
+
+        # A deactivated category is no longer sold, so its products must not
+        # appear on the storefront. Staff keep full visibility for management.
+        user = getattr(self.request, 'user', None)
+        if not (user and user.is_authenticated and user.is_staff):
+            queryset = queryset.filter(category__is_active=True)
+
         # Filter by multiple brands
         brands = self.request.query_params.get('brands', '')
         if brands:
@@ -116,7 +122,12 @@ class ProductViewSet(viewsets.ModelViewSet):
             category_id=category_id,
             is_active=True,
         ).filter(ACTIVE_BRAND_OR_UNBRANDED)
-        
+
+        # A deactivated category is not sold, so it exposes no filter options.
+        user = getattr(request, 'user', None)
+        if not (user and user.is_authenticated and user.is_staff):
+            products = products.filter(category__is_active=True)
+
         # Parse subcategory IDs
         subcategory_list = []
         if subcategory_ids:
@@ -281,10 +292,24 @@ class ProductViewSet(viewsets.ModelViewSet):
 
 
 class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = Category.objects.all()
     serializer_class = CategorySerializer
     permission_classes = [AllowAny]
-    
+
+    def get_queryset(self):
+        """Only active categories are public.
+
+        Staff can pass ``?include_inactive=true`` to see deactivated ones
+        (useful for admin tooling); the storefront never receives them.
+        """
+        queryset = Category.objects.all()
+        user = getattr(self.request, 'user', None)
+        include_inactive = self.request.query_params.get(
+            'include_inactive', ''
+        ).lower() in ('1', 'true', 'yes')
+        if include_inactive and user and user.is_authenticated and user.is_staff:
+            return queryset
+        return queryset.filter(is_active=True)
+
     # Cache categories for 5 minutes (rarely change)
     @method_decorator(cache_page(300))
     def list(self, request, *args, **kwargs):
