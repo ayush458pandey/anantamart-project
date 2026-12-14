@@ -48,6 +48,8 @@ def test_valid_gst_number_is_accepted(client_and_user):
     )
 
     assert response.status_code == 200
+    # The response must reflect the write, not the pre-update profile.
+    assert response.data['profile']['gst_number'] == VALID_GST
     user.profile.refresh_from_db()
     assert user.profile.gst_number == VALID_GST
 

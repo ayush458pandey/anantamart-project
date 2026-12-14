@@ -193,6 +193,10 @@ class ProfileView(APIView):
 
         if profile_serializer is not None:
             profile_serializer.save()
+            # `user.profile` may still point at the instance the post_save
+            # signal loaded, which predates this write. Point it at the saved
+            # object so the response reflects what was just stored.
+            user.profile = profile
 
         return Response(UserSerializer(user).data)
 
