@@ -6,11 +6,14 @@
  * authorisation source. The authoritative profile must be fetched and applied
  * BEFORE the caller is told initialisation finished, otherwise a route guard
  * evaluates against a cache that may be missing `is_staff`.
+ *
+ * There is no stored access token any more — it lives in memory only, and the
+ * refresh token is an HttpOnly cookie the browser attaches automatically. So
+ * "is there a session?" is answered by asking the server, not by looking for a
+ * token in storage.
  */
 
 export const STORAGE_KEYS = {
-  access: 'access_token',
-  refresh: 'refresh_token',
   user: 'user',
 };
 
@@ -37,8 +40,6 @@ export function classifyProfileError(error) {
 }
 
 function clearStoredSession(removeItem) {
-  removeItem(STORAGE_KEYS.access);
-  removeItem(STORAGE_KEYS.refresh);
   removeItem(STORAGE_KEYS.user);
 }
 
@@ -51,20 +52,17 @@ function clearStoredSession(removeItem) {
  * @returns {Promise<{user: object|null, status: string, cleared: boolean}>}
  */
 export async function restoreSession({ getItem, setItem, removeItem, fetchProfile }) {
-  const token = getItem(STORAGE_KEYS.access);
   const cached = getItem(STORAGE_KEYS.user);
 
-  if (!token || !cached) {
-    return { user: null, status: SESSION_STATUS.ANONYMOUS, cleared: false };
-  }
-
   let cachedUser = null;
-  try {
-    cachedUser = JSON.parse(cached);
-  } catch {
-    // Corrupt cache: drop it rather than rendering a half-parsed user.
-    clearStoredSession(removeItem);
-    return { user: null, status: SESSION_STATUS.ANONYMOUS, cleared: true };
+  if (cached) {
+    try {
+      cachedUser = JSON.parse(cached);
+    } catch {
+      // Corrupt cache: drop it rather than rendering a half-parsed user.
+      clearStoredSession(removeItem);
+      return { user: null, status: SESSION_STATUS.ANONYMOUS, cleared: true };
+    }
   }
 
   try {
@@ -75,14 +73,14 @@ export async function restoreSession({ getItem, setItem, removeItem, fetchProfil
     const status = classifyProfileError(error);
 
     if (status === SESSION_STATUS.ANONYMOUS) {
-      // The axios interceptor already attempted a token refresh. Reaching here
+      // The axios interceptor already attempted a cookie refresh. Reaching here
       // with a 401/403 means the session is genuinely gone.
       clearStoredSession(removeItem);
       return { user: null, status, cleared: true };
     }
 
-    // Server unreachable. Keep the stored session and hand back the cached user
-    // so the UI can still render; the caller surfaces a retry affordance.
+    // Server unreachable. Keep the cached user so the UI can still render; the
+    // caller surfaces a retry affordance.
     return { user: cachedUser, status, cleared: false };
   }
 }

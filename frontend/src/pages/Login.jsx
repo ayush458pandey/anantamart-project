@@ -43,8 +43,8 @@ export default function Login() {
             const res = await axiosInstance.post('/user/google-login/', {
                 credential: credentialResponse.credential
             });
-            const tokens = { access: res.data.access, refresh: res.data.refresh };
-            login(res.data.user, tokens);
+            // The refresh token arrives as an HttpOnly cookie, not in the body.
+            login(res.data.user, { access: res.data.access });
             navigate(redirectTo, { replace: true });
         } catch (err) {
             const msg = err.response?.data?.error || 'Google sign-in failed';
@@ -61,7 +61,8 @@ export default function Login() {
 
         try {
             const response = await axiosInstance.post('/user/login/', { username, password });
-            const tokens = response.data;
+            // The refresh token arrives as an HttpOnly cookie, not in the body.
+            const tokens = { access: response.data.access };
 
             // Fetch user profile
             const profileRes = await axiosInstance.get('/user/me/', {
@@ -92,8 +93,8 @@ export default function Login() {
             return;
         }
 
-        if (signupData.password.length < 8) {
-            setError('Password must be at least 8 characters');
+        if (signupData.password.length < 10) {
+            setError('Password must be at least 10 characters');
             return;
         }
 
@@ -109,7 +110,7 @@ export default function Login() {
                 password: signupData.password,
             });
 
-            const tokens = loginRes.data;
+            const tokens = { access: loginRes.data.access };
             const profileRes = await axiosInstance.get('/user/me/', {
                 headers: { Authorization: `Bearer ${tokens.access}` }
             });
@@ -328,7 +329,7 @@ export default function Login() {
                                         type={showPassword ? 'text' : 'password'}
                                         value={signupData.password}
                                         onChange={(e) => setSignupData({ ...signupData, password: e.target.value })}
-                                        placeholder="Min 8 characters"
+                                        placeholder="Min 10 characters"
                                         required
                                         className="w-full pl-10 pr-10 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all"
                                     />

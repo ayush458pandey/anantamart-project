@@ -10,6 +10,7 @@ export default function ProfileView({ user, onLogout }) {
     const [editMode, setEditMode] = useState(false);
     const [editData, setEditData] = useState({});
     const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState('');
     const [saveSuccess, setSaveSuccess] = useState(false);
 
     useEffect(() => {
@@ -68,8 +69,9 @@ export default function ProfileView({ user, onLogout }) {
 
     const handleSave = async () => {
         setSaving(true);
+        setSaveError('');
         try {
-            await axios.put('/user/me/', {
+            const res = await axios.put('/user/me/', {
                 first_name: editData.first_name,
                 last_name: editData.last_name,
                 profile: {
@@ -82,7 +84,8 @@ export default function ProfileView({ user, onLogout }) {
             user.first_name = editData.first_name;
             user.last_name = editData.last_name;
             localStorage.setItem('user', JSON.stringify(user));
-            setProfile({
+            // Trust the server's normalised values (e.g. upper-cased GSTIN).
+            setProfile(res.data.profile || {
                 gst_number: editData.gst_number,
                 phone_number: editData.phone_number,
                 business_name: editData.business_name,
@@ -91,7 +94,16 @@ export default function ProfileView({ user, onLogout }) {
             setSaveSuccess(true);
             setTimeout(() => setSaveSuccess(false), 3000);
         } catch (err) {
-            console.error('Failed to update profile:', err);
+            // The server rejects a malformed GSTIN; show why instead of
+            // silently leaving the form open.
+            const data = err.response?.data;
+            const profileErrors = data?.profile;
+            const first = profileErrors
+                ? Object.values(profileErrors).flat()[0]
+                : data?.gst_number?.[0] || data?.detail;
+            setSaveError(
+                typeof first === 'string' ? first : 'Could not save your changes.'
+            );
         } finally {
             setSaving(false);
         }
@@ -202,6 +214,11 @@ export default function ProfileView({ user, onLogout }) {
                                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono tracking-wider focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none" />
                             <p className="text-[10px] text-gray-400 mt-1">Format: 22AAAAA0000A1Z5 (15 characters)</p>
                         </div>
+                        {saveError && (
+                            <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                                {saveError}
+                            </p>
+                        )}
                         <div className="flex gap-2 pt-2">
                             <button onClick={handleSave} disabled={saving}
                                 className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 text-white rounded-lg text-sm font-bold hover:bg-emerald-700 active:bg-emerald-800 transition-colors disabled:opacity-50">

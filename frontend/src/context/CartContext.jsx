@@ -1,6 +1,7 @@
 import { createContext, useState, useEffect, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { cartService } from '../api/services/cartService';
+import { useAuth } from './useAuth';
 
 // Create the Context
 const CartContext = createContext();
@@ -11,11 +12,14 @@ export const CartProvider = ({ children }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const location = useLocation();
+  // The access token is memory-only, so it is null on a cold load even for a
+  // signed-in user. The authenticated user is the reliable signal.
+  const { user } = useAuth();
 
   // --- Actions ---
 
   const fetchCart = useCallback(async () => {
-    if (!localStorage.getItem('access_token')) {
+    if (!user) {
       setCart({ items: [], total_items: 0, total_price: 0 });
       return;
     }
@@ -31,16 +35,16 @@ export const CartProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user]);
 
   // Refetch cart when navigating between pages for signed-in users only.
   useEffect(() => {
-    if (localStorage.getItem('access_token')) {
+    if (user) {
       fetchCart();
     } else {
       setCart({ items: [], total_items: 0, total_price: 0 });
     }
-  }, [fetchCart, location.pathname]);
+  }, [fetchCart, user, location.pathname]);
 
   const addToCart = async (productId, quantity = 1, variant = null, variantId = null) => {
     try {

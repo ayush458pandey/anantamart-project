@@ -1,6 +1,7 @@
 import React, { createContext, useState, useEffect, useCallback } from 'react';
 import axiosInstance from '../api/axios';
 import { restoreSession, STORAGE_KEYS, SESSION_STATUS } from './sessionRestore';
+import { setAccessToken, clearAccessToken, purgeLegacyTokens } from './tokenStorage';
 
 const AuthContext = createContext();
 
@@ -12,6 +13,9 @@ export const AuthProvider = ({ children }) => {
     const [sessionStatus, setSessionStatus] = useState(SESSION_STATUS.ANONYMOUS);
 
     const checkUserLoggedIn = useCallback(async () => {
+        // Tokens written by older builds are a standing XSS target; drop them.
+        purgeLegacyTokens((key) => localStorage.removeItem(key));
+
         // Show the cached user while the authoritative profile loads, so a slow
         // network does not blank the UI. The cache is never trusted for
         // authorisation: it may predate a field (is_staff) or come from an older
@@ -32,7 +36,9 @@ export const AuthProvider = ({ children }) => {
             getItem: (key) => localStorage.getItem(key),
             setItem: (key, value) => localStorage.setItem(key, value),
             removeItem: (key) => localStorage.removeItem(key),
-            fetchProfile: () => axiosInstance.get('/user/me/').then((r) => r.data),
+            fetchProfile: () => axiosInstance
+                .get('/user/me/', { skipAuthRedirect: true })
+                .then((r) => r.data),
         });
 
         setUser(restored);
@@ -54,17 +60,22 @@ export const AuthProvider = ({ children }) => {
     const login = (userData, tokens) => {
         setUser(userData);
         setSessionStatus(SESSION_STATUS.AUTHENTICATED);
-        localStorage.setItem('user', JSON.stringify(userData));
-        localStorage.setItem('access_token', tokens.access);
-        localStorage.setItem('refresh_token', tokens.refresh);
+        localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(userData));
+        // Access token stays in memory only. The refresh token is already an
+        // HttpOnly cookie set by the login response, so it is never touched here.
+        setAccessToken(tokens?.access);
     };
 
     const logout = () => {
         setUser(null);
         setSessionStatus(SESSION_STATUS.ANONYMOUS);
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('refresh_token');
-        localStorage.removeItem('user');
+        clearAccessToken();
+        localStorage.removeItem(STORAGE_KEYS.user);
+        // Ask the server to expire the HttpOnly refresh cookie. Without this the
+        // cookie would still mint new access tokens after "sign out".
+        axiosInstance.post('/user/logout/', {}).catch(() => {
+            // Best effort: the local session is already gone.
+        });
     };
 
     return (

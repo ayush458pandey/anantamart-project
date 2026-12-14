@@ -30,7 +30,6 @@ const staffProfile = {
 test('refreshes a cached user that is missing is_staff', async () => {
   // The production symptom: cache predates is_staff, so the guard saw undefined.
   const storage = makeStorage({
-    [STORAGE_KEYS.access]: 'token',
     [STORAGE_KEYS.user]: JSON.stringify({ id: 1, username: 'staff' }),
   });
 
@@ -47,7 +46,6 @@ test('does not resolve before the profile request settles', async () => {
   // Proves the ordering guarantee: loading must not flip while /user/me/ is
   // still in flight, or the guard evaluates against the stale cache.
   const storage = makeStorage({
-    [STORAGE_KEYS.access]: 'token',
     [STORAGE_KEYS.user]: JSON.stringify({ id: 1, username: 'staff' }),
   });
 
@@ -78,8 +76,6 @@ test('does not resolve before the profile request settles', async () => {
 
 test('clears the session on a 401 authentication failure', async () => {
   const storage = makeStorage({
-    [STORAGE_KEYS.access]: 'token',
-    [STORAGE_KEYS.refresh]: 'refresh',
     [STORAGE_KEYS.user]: JSON.stringify({ id: 1, username: 'staff' }),
   });
 
@@ -93,13 +89,11 @@ test('clears the session on a 401 authentication failure', async () => {
   assert.equal(result.user, null);
   assert.equal(result.status, SESSION_STATUS.ANONYMOUS);
   assert.equal(result.cleared, true);
-  assert.equal(storage.getItem(STORAGE_KEYS.access), null);
   assert.equal(storage.getItem(STORAGE_KEYS.user), null);
 });
 
 test('clears the session on a 403 authentication failure', async () => {
   const storage = makeStorage({
-    [STORAGE_KEYS.access]: 'token',
     [STORAGE_KEYS.user]: JSON.stringify({ id: 1, username: 'staff' }),
   });
 
@@ -117,8 +111,6 @@ test('clears the session on a 403 authentication failure', async () => {
 test('keeps the session when the server is unreachable', async () => {
   // A network blip must not sign the user out.
   const storage = makeStorage({
-    [STORAGE_KEYS.access]: 'token',
-    [STORAGE_KEYS.refresh]: 'refresh',
     [STORAGE_KEYS.user]: JSON.stringify({ id: 1, username: 'staff', is_staff: true }),
   });
 
@@ -132,13 +124,11 @@ test('keeps the session when the server is unreachable', async () => {
   assert.equal(result.status, SESSION_STATUS.UNAVAILABLE);
   assert.equal(result.cleared, false);
   assert.equal(result.user.is_staff, true);
-  assert.equal(storage.getItem(STORAGE_KEYS.access), 'token');
-  assert.equal(storage.getItem(STORAGE_KEYS.refresh), 'refresh');
+  assert.equal(storage.getItem(STORAGE_KEYS.user) !== null, true);
 });
 
 test('keeps the session on a 5xx server error', async () => {
   const storage = makeStorage({
-    [STORAGE_KEYS.access]: 'token',
     [STORAGE_KEYS.user]: JSON.stringify({ id: 1, username: 'staff', is_staff: true }),
   });
 
@@ -151,12 +141,11 @@ test('keeps the session on a 5xx server error', async () => {
 
   assert.equal(result.status, SESSION_STATUS.UNAVAILABLE);
   assert.equal(result.cleared, false);
-  assert.equal(storage.getItem(STORAGE_KEYS.access), 'token');
+  assert.equal(storage.getItem(STORAGE_KEYS.user) !== null, true);
 });
 
 test('keeps the session on a request timeout', async () => {
   const storage = makeStorage({
-    [STORAGE_KEYS.access]: 'token',
     [STORAGE_KEYS.user]: JSON.stringify({ id: 1, username: 'staff', is_staff: true }),
   });
 
@@ -182,7 +171,6 @@ test('classifyProfileError separates auth failures from infrastructure failures'
 
 test('clears a corrupt cached user without calling the API', async () => {
   const storage = makeStorage({
-    [STORAGE_KEYS.access]: 'token',
     [STORAGE_KEYS.user]: '{not json',
   });
 
@@ -200,23 +188,36 @@ test('clears a corrupt cached user without calling the API', async () => {
   assert.equal(result.cleared, true);
 });
 
-test('returns no user when there is no stored session', async () => {
+test('asks the server even with no cached user', async () => {
+  // There is no stored access token any more, so the HttpOnly refresh cookie is
+  // the only thing that can prove a session exists. A cold load must ask.
+  const storage = makeStorage({});
+
+  const result = await restoreSession({
+    ...storage,
+    fetchProfile: async () => staffProfile,
+  });
+
+  assert.equal(result.user.is_staff, true);
+  assert.equal(result.status, SESSION_STATUS.AUTHENTICATED);
+});
+
+test('returns no user when the server rejects a cold load', async () => {
   const storage = makeStorage({});
 
   const result = await restoreSession({
     ...storage,
     fetchProfile: async () => {
-      throw new Error('should not be called');
+      throw { response: { status: 401 } };
     },
   });
 
   assert.equal(result.user, null);
-  assert.equal(result.cleared, false);
+  assert.equal(result.status, SESSION_STATUS.ANONYMOUS);
 });
 
 test('keeps a non-staff user signed in but not staff', async () => {
   const storage = makeStorage({
-    [STORAGE_KEYS.access]: 'token',
     [STORAGE_KEYS.user]: JSON.stringify({ id: 2, username: 'cust' }),
   });
 

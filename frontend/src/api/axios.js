@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getAccessToken, setAccessToken, clearAccessToken } from '../context/tokenStorage';
 
 // ---------------------------------------------------------------------------
 // API Base URL — Single source of truth
@@ -43,10 +44,10 @@ const processQueue = (error, token = null) => {
   failedQueue = [];
 };
 
-// Request interceptor — attach access token
+// Request interceptor — attach the in-memory access token
 axiosInstance.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('access_token');
+    const token = getAccessToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -97,25 +98,17 @@ axiosInstance.interceptors.response.use(
       originalRequest._retry = true;
       isRefreshing = true;
 
-      const refreshToken = localStorage.getItem('refresh_token');
-
-      if (!refreshToken) {
-        // No refresh token available — redirect to login
-        isRefreshing = false;
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('refresh_token');
-        localStorage.removeItem('user');
-        window.location.href = '/login';
-        return Promise.reject(error);
-      }
-
       try {
-        const { data } = await axios.post(`${API_BASE_URL}/user/token/refresh/`, {
-          refresh: refreshToken,
-        });
+        // No body: the refresh token is an HttpOnly cookie the browser sends
+        // automatically. Nothing here is readable by page scripts.
+        const { data } = await axios.post(
+          `${API_BASE_URL}/user/token/refresh/`,
+          {},
+          { withCredentials: true }
+        );
 
         const newAccessToken = data.access;
-        localStorage.setItem('access_token', newAccessToken);
+        setAccessToken(newAccessToken);
 
         // Update default header
         axiosInstance.defaults.headers.common['Authorization'] = `Bearer ${newAccessToken}`;
@@ -129,11 +122,14 @@ axiosInstance.interceptors.response.use(
       } catch (refreshError) {
         processQueue(refreshError, null);
 
-        // Refresh failed — clear everything and redirect
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('refresh_token');
+        // Refresh failed — the cookie is gone or was rejected. Drop the session.
+        clearAccessToken();
         localStorage.removeItem('user');
-        window.location.href = '/login';
+        // A session probe (see AuthContext) must be allowed to fail quietly:
+        // redirecting here would bounce every anonymous visitor to /login.
+        if (!originalRequest.skipAuthRedirect) {
+          window.location.href = '/login';
+        }
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;
