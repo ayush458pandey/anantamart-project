@@ -100,7 +100,11 @@ def test_google_login_user_shape_matches_profile_endpoint(google_client):
 
 @pytest.mark.django_db
 def test_google_login_still_returns_tokens_and_created_flag(google_client):
-    """The token contract must survive the user-shape change."""
+    """The token contract must survive the user-shape change.
+
+    The refresh token moved out of the response body and into an HttpOnly
+    cookie, so it must not be readable by page scripts.
+    """
     with patch('apps.users.views.id_token.verify_oauth2_token',
                return_value=_idinfo('brand-new@anantamart.test')):
         response = google_client.post(
@@ -109,7 +113,9 @@ def test_google_login_still_returns_tokens_and_created_flag(google_client):
 
     assert response.status_code == 200
     assert response.data['access']
-    assert response.data['refresh']
+    assert 'refresh' not in response.data
+    assert response.cookies['refresh_token'].value
+    assert response.cookies['refresh_token']['httponly']
     assert response.data['created'] is True
     assert response.data['user']['email'] == 'brand-new@anantamart.test'
 

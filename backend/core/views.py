@@ -1,16 +1,9 @@
-from rest_framework import generics
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
-from django.contrib.auth import get_user_model
 from django.db import connection
 from django.core.cache import cache
-from .serializers import UserRegistrationSerializer
 
-class RegisterView(generics.CreateAPIView):
-    queryset = get_user_model().objects.all()
-    permission_classes = (AllowAny,)
-    serializer_class = UserRegistrationSerializer
 
 class UserDetailView(APIView):
     permission_classes = [IsAuthenticated]

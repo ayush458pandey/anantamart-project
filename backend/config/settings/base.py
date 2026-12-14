@@ -159,6 +159,47 @@ USE_I18N = True
 USE_TZ = True
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# --- JWT ---
+# The access token is short-lived and held in memory by the client. The refresh
+# token is delivered in an HttpOnly cookie so page scripts cannot read it.
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+    'ROTATE_REFRESH_TOKENS': False,
+    'BLACKLIST_AFTER_ROTATION': False,
+    'UPDATE_LAST_LOGIN': True,
+}
+
+# Cookie that carries the refresh token. `samesite=None` is required because
+# the Vercel frontend and the Render API are different sites; browsers reject
+# `SameSite=None` without `Secure`, so both flip together.
+REFRESH_TOKEN_COOKIE = {
+    'key': 'refresh_token',
+    'path': '/api/',
+    'samesite': 'Lax' if DEBUG else 'None',
+    'secure': not DEBUG,
+}
+
+# --- PASSWORD POLICY ---
+# Enforced by django.contrib.auth.password_validation.validate_password(),
+# which RegisterSerializer and PasswordResetConfirmView call explicitly.
+AUTH_PASSWORD_VALIDATORS = [
+    {
+        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+        'OPTIONS': {'max_similarity': 0.7},
+    },
+    {
+        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'OPTIONS': {'min_length': 10},
+    },
+    {
+        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+    },
+    {
+        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+    },
+]
+
 # Update REST_FRAMEWORK to use JWT authentication
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [

@@ -4,6 +4,21 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 import re
 
+# GSTIN: 2-digit state code + 10-char PAN + entity number + 'Z' + check digit.
+GST_NUMBER_PATTERN = re.compile(
+    r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$'
+)
+
+
+def normalize_gst_number(value):
+    """Trim and upper-case a GSTIN so stored values are canonical."""
+    return (value or '').strip().upper()
+
+
+def is_valid_gst_number(value):
+    """True when `value` is a well-formed GSTIN. An empty value is not valid."""
+    return bool(GST_NUMBER_PATTERN.match(normalize_gst_number(value)))
+
 
 class UserProfile(models.Model):
     """Extended profile for B2B customers"""
@@ -17,11 +32,14 @@ class UserProfile(models.Model):
 
     def clean(self):
         from django.core.exceptions import ValidationError
-        if self.gst_number:
-            # GST format: 2 digits state code + 10 char PAN + 1 digit entity + Z + 1 check digit
-            pattern = r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$'
-            if not re.match(pattern, self.gst_number.upper()):
-                raise ValidationError({'gst_number': 'Invalid GST number format'})
+        if self.gst_number and not is_valid_gst_number(self.gst_number):
+            raise ValidationError({'gst_number': 'Invalid GST number format'})
+
+    def save(self, *args, **kwargs):
+        # Store the canonical form so format checks elsewhere (HasGSTNumber,
+        # admin search) see the same value the validator approved.
+        self.gst_number = normalize_gst_number(self.gst_number)
+        super().save(*args, **kwargs)
 
 # Auto-create UserProfile when a User is created
 @receiver(post_save, sender=User)

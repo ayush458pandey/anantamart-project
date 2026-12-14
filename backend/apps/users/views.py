@@ -1,11 +1,15 @@
-from rest_framework import viewsets, status
+from rest_framework import viewsets, status, serializers
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
 from django.utils.encoding import force_bytes, force_str
 from django.core.mail import send_mail
@@ -13,7 +17,97 @@ from django.conf import settings
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
 from .models import Address, UserProfile
-from .serializers import AddressSerializer, UserSerializer, RegisterSerializer
+from .serializers import (
+    AddressSerializer,
+    UserSerializer,
+    UserProfileSerializer,
+    RegisterSerializer,
+)
+
+
+def _refresh_cookie_settings():
+    return getattr(settings, 'REFRESH_TOKEN_COOKIE', {
+        'key': 'refresh_token',
+        'path': '/api/',
+        'samesite': 'Lax',
+        'secure': not settings.DEBUG,
+    })
+
+
+def set_refresh_cookie(response, refresh_token):
+    """Attach the refresh token as an HttpOnly cookie.
+
+    HttpOnly keeps it out of reach of any script on the page, which is the
+    whole point: a token in localStorage is readable by any injected script.
+    """
+    cfg = _refresh_cookie_settings()
+    response.set_cookie(
+        cfg['key'],
+        str(refresh_token),
+        max_age=int(settings.SIMPLE_JWT['REFRESH_TOKEN_LIFETIME'].total_seconds()),
+        path=cfg['path'],
+        secure=cfg['secure'],
+        httponly=True,
+        samesite=cfg['samesite'],
+    )
+    return response
+
+
+def clear_refresh_cookie(response):
+    cfg = _refresh_cookie_settings()
+    response.delete_cookie(
+        cfg['key'],
+        path=cfg['path'],
+        samesite=cfg['samesite'],
+    )
+    return response
+
+
+class CookieTokenObtainPairView(TokenObtainPairView):
+    """Login: return the access token in the body, the refresh token in a cookie."""
+
+    def post(self, request, *args, **kwargs):
+        response = super().post(request, *args, **kwargs)
+        refresh = response.data.pop('refresh', None)
+        if refresh:
+            set_refresh_cookie(response, refresh)
+        return response
+
+
+class CookieTokenRefreshView(TokenRefreshView):
+    """Refresh: read the refresh token from the cookie, never from the body."""
+
+    def post(self, request, *args, **kwargs):
+        refresh = request.data.get('refresh') or request.COOKIES.get(
+            _refresh_cookie_settings()['key']
+        )
+        if not refresh:
+            return Response(
+                {'detail': 'Refresh token missing.'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        serializer = self.get_serializer(data={'refresh': refresh})
+        try:
+            serializer.is_valid(raise_exception=True)
+        except TokenError as exc:
+            response = Response({'detail': str(exc)}, status=status.HTTP_401_UNAUTHORIZED)
+            return clear_refresh_cookie(response)
+
+        response = Response(serializer.validated_data, status=status.HTTP_200_OK)
+        # Re-issue the cookie so its max_age tracks the token's own lifetime.
+        set_refresh_cookie(response, refresh)
+        return response
+
+
+class LogoutView(APIView):
+    """Clear the refresh cookie so the browser stops presenting it."""
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        response = Response({'message': 'Signed out.'}, status=status.HTTP_200_OK)
+        return clear_refresh_cookie(response)
 
 
 # --- CRITICAL FIX: The specific API endpoint the frontend is calling ---
@@ -70,25 +164,37 @@ class ProfileView(APIView):
     
     def put(self, request):
         user = request.user
-        
-        # Update basic user fields
-        user_fields = ['first_name', 'last_name', 'email']
-        for field in user_fields:
-            if field in request.data:
-                setattr(user, field, request.data[field])
-        user.save()
-        
-        # Update profile fields (gst_number, phone_number, business_name)
+
+        # Validate everything before writing anything, so a rejected GST number
+        # cannot leave the user's name half-updated.
+        user_serializer = UserSerializer(user, data=request.data, partial=True)
+        user_serializer.is_valid(raise_exception=True)
+
         profile_data = request.data.get('profile', {})
+        profile, _ = UserProfile.objects.get_or_create(user=user)
+        profile_serializer = None
         if profile_data:
-            profile, _ = UserProfile.objects.get_or_create(user=user)
-            for field in ['gst_number', 'phone_number', 'business_name']:
-                if field in profile_data:
-                    setattr(profile, field, profile_data[field])
-            profile.save()
-        
-        serializer = UserSerializer(user)
-        return Response(serializer.data)
+            profile_serializer = UserProfileSerializer(
+                profile, data=profile_data, partial=True
+            )
+            if not profile_serializer.is_valid():
+                # Nest under `profile` so the client sees the same shape it sent.
+                raise serializers.ValidationError(
+                    {'profile': profile_serializer.errors}
+                )
+
+        # Only the fields a customer may change; is_staff/id stay read-only.
+        for field in ['first_name', 'last_name', 'email']:
+            if field in user_serializer.validated_data:
+                setattr(user, field, user_serializer.validated_data[field])
+        # Save the user BEFORE the profile: the post_save signal re-saves
+        # `user.profile`, which would otherwise write the pre-update copy back.
+        user.save()
+
+        if profile_serializer is not None:
+            profile_serializer.save()
+
+        return Response(UserSerializer(user).data)
 
 
 # Password Reset - Request
@@ -137,9 +243,6 @@ class PasswordResetConfirmView(APIView):
         if not uid or not token or not new_password:
             return Response({'error': 'uid, token, and new_password are required'}, status=status.HTTP_400_BAD_REQUEST)
 
-        if len(new_password) < 8:
-            return Response({'error': 'Password must be at least 8 characters'}, status=status.HTTP_400_BAD_REQUEST)
-
         try:
             user_id = force_str(urlsafe_base64_decode(uid))
             user = User.objects.get(pk=user_id)
@@ -148,6 +251,13 @@ class PasswordResetConfirmView(APIView):
 
         if not default_token_generator.check_token(user, token):
             return Response({'error': 'Reset link has expired'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Same policy as registration — a reset must not be a way to set a
+        # weaker password than signup would allow.
+        try:
+            validate_password(new_password, user=user)
+        except DjangoValidationError as exc:
+            return Response({'error': list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
 
         user.set_password(new_password)
         user.save()
@@ -204,15 +314,15 @@ class GoogleLoginView(APIView):
             # Generate JWT tokens
             refresh = RefreshToken.for_user(user)
 
-            return Response({
+            response = Response({
                 'access': str(refresh.access_token),
-                'refresh': str(refresh),
                 # Same shape as /user/me/ so the client can trust this object.
                 # A hand-built dict here previously omitted is_staff, which made
                 # the admin route guard treat staff users as non-staff.
                 'user': UserSerializer(user).data,
                 'created': created,
             })
+            return set_refresh_cookie(response, refresh)
 
         except ValueError as e:
             return Response({'error': f'Invalid Google token: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)

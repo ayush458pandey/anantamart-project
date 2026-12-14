@@ -76,7 +76,13 @@ class HasGSTNumber(permissions.BasePermission):
         if request.user.is_staff:
             return True
         profile = getattr(request.user, 'profile', None)
-        return bool(profile and profile.gst_number)
+        if not profile or not profile.gst_number:
+            return False
+        # Re-check the format: rows written before validation existed (or via
+        # the admin) may hold arbitrary text, and a truthiness check would let
+        # that satisfy a B2B gate.
+        from apps.users.models import is_valid_gst_number
+        return is_valid_gst_number(profile.gst_number)
 
 
 class IsOrderOwner(permissions.BasePermission):

@@ -1,6 +1,8 @@
 from rest_framework import serializers
 from django.contrib.auth.models import User
-from .models import Address, UserProfile
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from .models import Address, UserProfile, is_valid_gst_number, normalize_gst_number
 
 
 class AddressSerializer(serializers.ModelSerializer):
@@ -12,9 +14,34 @@ class AddressSerializer(serializers.ModelSerializer):
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
+    """Writable profile serializer.
+
+    `gst_number` is validated here rather than relying on the model's
+    `clean()`, because `ProfileView` writes through `setattr` + `save()` and
+    never runs model validation.
+    """
+    gst_number = serializers.CharField(
+        required=False, allow_blank=True, max_length=15
+    )
+
     class Meta:
         model = UserProfile
         fields = ['gst_number', 'phone_number', 'business_name']
+
+    def validate_gst_number(self, value):
+        normalized = normalize_gst_number(value)
+        if normalized and not is_valid_gst_number(normalized):
+            raise serializers.ValidationError(
+                'Invalid GST number format. Expected 15 characters, '
+                'e.g. 22AAAAA0000A1Z5.'
+            )
+        return normalized
+
+    def validate_phone_number(self, value):
+        value = (value or '').strip()
+        if value and not value.lstrip('+').isdigit():
+            raise serializers.ValidationError('Phone number must contain digits only.')
+        return value
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -28,8 +55,8 @@ class UserSerializer(serializers.ModelSerializer):
 
 class RegisterSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(required=True)
-    password = serializers.CharField(write_only=True, min_length=8)
-    password2 = serializers.CharField(write_only=True, min_length=8)
+    password = serializers.CharField(write_only=True)
+    password2 = serializers.CharField(write_only=True)
     
     class Meta:
         model = User
@@ -41,6 +68,18 @@ class RegisterSerializer(serializers.ModelSerializer):
         
         if User.objects.filter(email=data['email']).exists():
             raise serializers.ValidationError("Email already exists")
+
+        # Run Django's configured AUTH_PASSWORD_VALIDATORS (length, common
+        # passwords, all-numeric, similarity to the username/email).
+        try:
+            validate_password(data['password'], user=User(**{
+                'username': data.get('username', ''),
+                'email': data.get('email', ''),
+                'first_name': data.get('first_name', ''),
+                'last_name': data.get('last_name', ''),
+            }))
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({'password': list(exc.messages)})
         
         return data
     

@@ -7,12 +7,19 @@ import threading
 
 import requests
 from django.conf import settings
+from django.utils.html import escape
 
 logger = logging.getLogger(__name__)
 
 
 def _build_order_email_html(order):
-    """Build the HTML body for an order confirmation email."""
+    """Build the HTML body for an order confirmation email.
+
+    Every value that originates from user input (product/variant labels, the
+    customer's name, the delivery address) is escaped before interpolation.
+    Without this, a crafted variant or address could inject markup into the
+    receipt, which is also delivered to the store admin.
+    """
     items_html = ""
     for item in order.items.all():
         # Use the immutable snapshot so the receipt matches what was purchased,
@@ -21,10 +28,10 @@ def _build_order_email_html(order):
         label = f"{name} ({item.variant})" if item.variant else name
         items_html += f"""
         <tr style="border-bottom: 1px solid #eee;">
-            <td style="padding: 10px;">{label}</td>
-            <td style="padding: 10px; text-align: center;">{item.quantity}</td>
-            <td style="padding: 10px; text-align: right;">₹{item.price}</td>
-            <td style="padding: 10px; text-align: right;">₹{item.total}</td>
+            <td style="padding: 10px;">{escape(label)}</td>
+            <td style="padding: 10px; text-align: center;">{escape(str(item.quantity))}</td>
+            <td style="padding: 10px; text-align: right;">₹{escape(str(item.price))}</td>
+            <td style="padding: 10px; text-align: right;">₹{escape(str(item.total))}</td>
         </tr>
         """
 
@@ -38,13 +45,13 @@ def _build_order_email_html(order):
             </div>
 
             <div style="padding: 20px;">
-                <p>Hi <strong>{order.user.get_full_name() or order.user.username}</strong>,</p>
+                <p>Hi <strong>{escape(order.user.get_full_name() or order.user.username)}</strong>,</p>
                 <p>Your order has been successfully placed. We will notify you once it's shipped.</p>
 
                 <div style="background-color: #f9fafb; padding: 15px; border-radius: 6px; margin: 20px 0;">
-                    <p style="margin: 0; font-weight: bold;">Order ID: {order.order_number}</p>
+                    <p style="margin: 0; font-weight: bold;">Order ID: {escape(order.order_number)}</p>
                     <p style="margin: 5px 0 0; color: #666;">Date: {order.created_at.strftime('%d %b, %Y')}</p>
-                    <p style="margin: 5px 0 0; color: #666;">Payment: {order.get_payment_method_display()}</p>
+                    <p style="margin: 5px 0 0; color: #666;">Payment: {escape(order.get_payment_method_display())}</p>
                 </div>
 
                 <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
@@ -62,15 +69,15 @@ def _build_order_email_html(order):
                     <tfoot>
                         <tr>
                             <td colspan="3" style="padding: 10px; text-align: right; border-top: 2px solid #eee;"><strong>Subtotal:</strong></td>
-                            <td style="padding: 10px; text-align: right; border-top: 2px solid #eee;">₹{order.subtotal}</td>
+                            <td style="padding: 10px; text-align: right; border-top: 2px solid #eee;">₹{escape(str(order.subtotal))}</td>
                         </tr>
                         <tr>
                             <td colspan="3" style="padding: 10px; text-align: right;">Tax (GST):</td>
-                            <td style="padding: 10px; text-align: right;">₹{order.cgst + order.sgst}</td>
+                            <td style="padding: 10px; text-align: right;">₹{escape(str(order.cgst + order.sgst))}</td>
                         </tr>
                         <tr>
                             <td colspan="3" style="padding: 10px; text-align: right; font-size: 1.1em; color: #10b981;"><strong>Grand Total:</strong></td>
-                            <td style="padding: 10px; text-align: right; font-size: 1.1em; color: #10b981;"><strong>₹{order.total}</strong></td>
+                            <td style="padding: 10px; text-align: right; font-size: 1.1em; color: #10b981;"><strong>₹{escape(str(order.total))}</strong></td>
                         </tr>
                     </tfoot>
                 </table>
@@ -78,7 +85,7 @@ def _build_order_email_html(order):
                 <div style="margin-top: 20px; border-top: 1px solid #eee; padding-top: 20px;">
                     <h3 style="margin-top: 0;">Delivery Address</h3>
                     <p style="background-color: #f9fafb; padding: 10px; border-radius: 6px;">
-                        {order.delivery_address}
+                        {escape(order.delivery_address).replace(chr(10), '<br>')}
                     </p>
                 </div>
             </div>

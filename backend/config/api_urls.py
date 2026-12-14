@@ -3,15 +3,12 @@ API v1 URL configuration.
 All versioned API routes are defined here.
 """
 from django.urls import path, include
-from rest_framework_simplejwt.views import (
-    TokenObtainPairView,
-    TokenRefreshView,
-)
+from apps.users.views import CookieTokenObtainPairView, CookieTokenRefreshView
 
 urlpatterns = [
     # --- Auth & User ---
-    path('token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
-    path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('token/', CookieTokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path('token/refresh/', CookieTokenRefreshView.as_view(), name='token_refresh'),
     path('user/', include('apps.users.urls')),
 
     # --- Orders ---
