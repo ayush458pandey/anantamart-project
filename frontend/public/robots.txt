@@ -6,5 +6,9 @@ Disallow: /cart
 Disallow: /orders
 Disallow: /profile
 Disallow: /reset-password
+Disallow: /forgot-password
+Disallow: /compare
 
+# Generated from the catalogue by the API, so it always matches what is
+# actually published.
 Sitemap: https://ananta-mart.in/sitemap.xml

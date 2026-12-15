@@ -9,12 +9,24 @@
   <link rel="dns-prefetch" href="//api.ananta-mart.in" />
   <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
   <link rel="dns-prefetch" href="//res.cloudinary.com" />
+
+  <!--
+    The tags below are the generic fallback. For /product/:slug the edge
+    function (api/product-meta.js) replaces this whole block with
+    product-specific title, description, canonical, Open Graph and JSON-LD.
+    Keep the SEO marker comment below: the function looks for it, and it must
+    appear exactly once in this file.
+
+    Do NOT add a hardcoded canonical here. A canonical of "/" on every route
+    told Google that every product page was a duplicate of the homepage, which
+    is what suppressed indexing.
+  -->
+  <!--SEO-->
   <title>Ananta Mart - B2B Wholesale Platform</title>
   <meta
     name="description"
     content="Ananta Mart is a one-stop B2B wholesale platform where you can buy all kinds of products at competitive prices."
   />
-  <link rel="canonical" href="https://ananta-mart.in/" />
 
   <meta property="og:title" content="Ananta Mart - B2B Wholesale Platform" />
   <meta
@@ -24,13 +36,15 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://ananta-mart.in/" />
   <meta property="og:site_name" content="Ananta Mart" />
+  <meta property="og:image" content="https://ananta-mart.in/og-default.png" />
 
-  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Ananta Mart - B2B Wholesale Platform" />
   <meta
     name="twitter:description"
     content="Ananta Mart is a one-stop B2B wholesale platform where you can buy all kinds of products at competitive prices."
   />
+  <meta name="twitter:image" content="https://ananta-mart.in/og-default.png" />
 </head>
 
 <body>

@@ -26,4 +26,15 @@ export default defineConfig([
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
     },
   },
+  {
+    // Vercel serverless functions: Node runtime, not the browser.
+    files: ['api/**/*.js'],
+    languageOptions: {
+      globals: { ...globals.node },
+    },
+    rules: {
+      // These are not React components, so the refresh rule does not apply.
+      'react-refresh/only-export-components': 'off',
+    },
+  },
 ])
