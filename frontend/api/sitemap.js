@@ -5,8 +5,15 @@
  * marketing pages while the catalogue held hundreds of products. Serving it
  * from Django keeps it in step with what is actually published.
  */
+const DEFAULT_API_BASE_URL = 'https://api.ananta-mart.in/api';
+
+// The Cloudflare Worker proxy intermittently closes connections mid-request
+// (see src/api/axios.js). It is a pass-through, so talk to the API directly.
+const isWorkerProxy = (url) => /\.workers\.dev(\/|$)/i.test(url || '');
+
+const configured = process.env.VITE_API_URL;
 const API_BASE_URL =
-  process.env.VITE_API_URL || 'https://api.ananta-mart.in/api';
+  configured && !isWorkerProxy(configured) ? configured : DEFAULT_API_BASE_URL;
 
 // The sitemap lives at the API root, not under /api/.
 const SITEMAP_URL = `${API_BASE_URL.replace(/\/api\/?$/, '')}/sitemap.xml`;
@@ -24,7 +31,7 @@ export default async function handler(request, response) {
     });
 
     if (!upstream.ok) {
-      response.status(502).send('Sitemap unavailable');
+      response.status(502).send(`Sitemap unavailable (${upstream.status})`);
       return;
     }
 
@@ -35,8 +42,8 @@ export default async function handler(request, response) {
       'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400'
     );
     response.status(200).send(xml);
-  } catch {
-    response.status(502).send('Sitemap unavailable');
+  } catch (error) {
+    response.status(502).send(`Sitemap unavailable: ${error.message}`);
   } finally {
     clearTimeout(timer);
   }

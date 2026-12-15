@@ -15,8 +15,15 @@ import { join } from 'node:path';
 
 import { buildProductHead, buildFallbackHead } from './_seo.js';
 
+const DEFAULT_API_BASE_URL = 'https://api.ananta-mart.in/api';
+
+// The Cloudflare Worker proxy intermittently closes connections mid-request
+// (see src/api/axios.js). It is a pass-through, so talk to the API directly.
+const isWorkerProxy = (url) => /\.workers\.dev(\/|$)/i.test(url || '');
+
+const configured = process.env.VITE_API_URL;
 const API_BASE_URL =
-  process.env.VITE_API_URL || 'https://api.ananta-mart.in/api';
+  configured && !isWorkerProxy(configured) ? configured : DEFAULT_API_BASE_URL;
 
 // Keep the page responsive; the shell is served regardless after this.
 const API_TIMEOUT_MS = 4000;
