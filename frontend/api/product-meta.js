@@ -84,10 +84,15 @@ export default async function handler(request, response) {
   let shell;
   try {
     shell = await loadShell();
-  } catch {
-    // The build output is missing; let Vercel serve the static file instead.
-    response.setHeader('Location', '/index.html');
-    response.status(307).end();
+  } catch (error) {
+    // The shell could not be read. Serving the generic page is still correct
+    // for a visitor, but it must not be cached as if it were the real thing.
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-SEO-Fallback', `shell-unreadable: ${error.message}`);
+    response.status(200).send(
+      '<!doctype html><html><head><title>Ananta Mart</title></head>' +
+        '<body><p>Loading…</p></body></html>'
+    );
     return;
   }
 

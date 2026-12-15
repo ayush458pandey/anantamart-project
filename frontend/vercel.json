@@ -18,6 +18,11 @@
       "destination": "/index.html"
     }
   ],
+  "functions": {
+    "api/product-meta.js": {
+      "includeFiles": "dist/index.html"
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
