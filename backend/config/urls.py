@@ -2,11 +2,29 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from django.contrib.sitemaps.views import sitemap
 from apps.users.views import CookieTokenObtainPairView, CookieTokenRefreshView
+from apps.products.sitemaps import ProductSitemap, StaticViewSitemap
+
+# Served by the API so the list is always in step with the catalogue. The
+# frontend proxies /sitemap.xml here (see frontend/api/sitemap.js).
+sitemaps = {
+    'static': StaticViewSitemap,
+    'products': ProductSitemap,
+}
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('chaining/', include('smart_selects.urls')),
+
+    # --- SEO ---
+    # Absolute URLs are built from the storefront origin, not the API host.
+    path(
+        'sitemap.xml',
+        sitemap,
+        {'sitemaps': sitemaps},
+        name='django.contrib.sitemaps.views.sitemap',
+    ),
 
     # --- Versioned API (recommended) ---
     path('api/v1/', include('config.api_urls')),
