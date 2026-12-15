@@ -10,10 +10,8 @@
  * If the API is slow or down, the generic shell is served rather than an error:
  * a working page with weaker metadata beats a broken one.
  */
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-
 import { buildProductHead, buildFallbackHead } from './_seo.js';
+import { SHELL } from './_shell.generated.js';
 
 const DEFAULT_API_BASE_URL = 'https://api.ananta-mart.in/api';
 
@@ -27,16 +25,6 @@ const API_BASE_URL =
 
 // Keep the page responsive; the shell is served regardless after this.
 const API_TIMEOUT_MS = 4000;
-
-// The built index.html is read once per cold start.
-let shellPromise = null;
-
-function loadShell() {
-  if (!shellPromise) {
-    shellPromise = readFile(join(process.cwd(), 'dist', 'index.html'), 'utf8');
-  }
-  return shellPromise;
-}
 
 async function fetchProduct(slug) {
   const controller = new AbortController();
@@ -81,22 +69,7 @@ export default async function handler(request, response) {
     head = buildFallbackHead();
   }
 
-  let shell;
-  try {
-    shell = await loadShell();
-  } catch (error) {
-    // The shell could not be read. Serving the generic page is still correct
-    // for a visitor, but it must not be cached as if it were the real thing.
-    response.setHeader('Cache-Control', 'no-store');
-    response.setHeader('X-SEO-Fallback', `shell-unreadable: ${error.message}`);
-    response.status(200).send(
-      '<!doctype html><html><head><title>Ananta Mart</title></head>' +
-        '<body><p>Loading…</p></body></html>'
-    );
-    return;
-  }
-
-  const html = injectHead(shell, head.html);
+  const html = injectHead(SHELL, head.html);
 
   response.setHeader('Content-Type', 'text/html; charset=utf-8');
   // Let the CDN cache it, but revalidate often enough that a price change

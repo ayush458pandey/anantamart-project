@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/embed-shell.mjs",
     "lint": "eslint .",
     "test": "node --test \"src/**/*.test.js\" \"api/**/*.test.js\"",
     "preview": "vite preview"
