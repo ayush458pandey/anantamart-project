@@ -129,6 +129,14 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
                     </span>
                 </div>
 
+                {/* MOQ rides on the image so it stays visible without costing
+                    a text line under the product name. */}
+                <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 z-10">
+                    <span className="text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-white/95 text-emerald-700 shadow-sm">
+                        MOQ {moq === 1 ? unitLabel : `${moq} ${unitLabel}`}
+                    </span>
+                </div>
+
                 {product.image ? (
                     <img
                         src={productImage}
@@ -253,6 +261,18 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
                             ₹{formatPrice(product.mrp)}
                         </span>
                     )}
+                    <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); setDetailsOpen(open => !open); }}
+                        aria-expanded={detailsOpen}
+                        aria-label={detailsOpen ? `Hide details for ${product.name}` : `Show details for ${product.name}`}
+                        className="ml-auto flex items-center gap-0.5 text-[10px] sm:text-[11px] font-medium text-emerald-600 hover:text-emerald-700 py-0.5"
+                    >
+                        {detailsOpen ? 'Less' : 'Details'}
+                        {detailsOpen
+                            ? <ChevronUp className="w-3 h-3" aria-hidden="true" />
+                            : <ChevronDown className="w-3 h-3" aria-hidden="true" />}
+                    </button>
                 </div>
 
                 {hasVariants && (
@@ -274,31 +294,14 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
                     {product.name}
                 </h3>
 
-                {/* MOQ stays visible: it is the one detail that changes what
-                    "ADD" does. Everything else is behind the toggle so the
-                    grid fits more products per screen. */}
-                <p className="text-[10px] sm:text-[11px] text-gray-600 mb-1">
-                    <span className="font-semibold text-emerald-600">MOQ: {moq === 1 ? unitLabel : `${moq} ${unitLabel}`}</span>
-                    {' • '}
-                    <span>Case: {formatCaseSize(caseSize, unitLabel)}</span>
-                </p>
-
-                <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); setDetailsOpen(open => !open); }}
-                    aria-expanded={detailsOpen}
-                    className="flex items-center gap-1 text-[10px] sm:text-[11px] font-medium text-emerald-600 hover:text-emerald-700 py-0.5"
-                >
-                    {detailsOpen ? 'Less' : 'Details'}
-                    {detailsOpen
-                        ? <ChevronUp className="w-3 h-3" aria-hidden="true" />
-                        : <ChevronDown className="w-3 h-3" aria-hidden="true" />}
-                </button>
-
                 {detailsOpen && (
                     <div className="pt-1">
                         <p className="text-[10px] sm:text-[11px] text-gray-500 mb-0.5 sm:mb-1">
                             SKU: <span className="font-medium text-gray-700">{product.sku}</span>
+                        </p>
+
+                        <p className="text-[10px] sm:text-[11px] text-gray-500 mb-0.5 sm:mb-1">
+                            Case: <span className="font-medium text-gray-700">{formatCaseSize(caseSize, unitLabel)}</span>
                         </p>
 
                         {/* Color Options */}

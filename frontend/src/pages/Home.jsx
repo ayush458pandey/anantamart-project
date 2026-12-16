@@ -758,9 +758,9 @@ export default function Home() {
 
             {/* Mobile Search + Category Tabs - rendered inside header via portal */}
             {document.getElementById('header-extension') && createPortal(
-                <div className="px-3 sm:px-4 pb-2 pt-1 bg-white sm:hidden">
+                <div className="px-3 sm:px-4 pb-1.5 pt-0.5 bg-white sm:hidden">
                     {/* Search Bar */}
-                    <div className="flex items-center bg-gray-100 rounded-lg px-3 py-2 mb-2">
+                    <div className="flex items-center bg-gray-100 rounded-lg px-3 py-1.5 mb-1.5">
                         <Search className="w-5 h-5 text-gray-400 flex-shrink-0" />
                         <input
                             type="text"
@@ -772,7 +772,7 @@ export default function Home() {
                     </div>
 
                     {/* Category/Subcategory Tabs */}
-                    <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+                    <div className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-hide">
                         {isProductView && subcategories && subcategories.length > 0 ? (
                             <>
                                 <button
@@ -877,7 +877,7 @@ export default function Home() {
             )}
 
             {/* Page Title */}
-            <div className="mb-3 sm:mb-4 px-1 flex items-start justify-between gap-3">
+            <div className="mb-1.5 sm:mb-4 px-1 flex items-start justify-between gap-3">
                 <div className="min-w-0">
                     {searchQuery ? (
                         <h2 className="text-base sm:text-lg font-bold text-gray-800">
@@ -1152,7 +1152,7 @@ export default function Home() {
                             <div className={isProductView ? "flex-1 overflow-y-auto h-full sm:h-auto sm:overflow-visible bg-white relative" : ""}>
                                 {/* Sticky Filter Header for Mobile */}
                                 {isProductView && (
-                                    <div className="sticky top-0 bg-white z-20 px-2 py-2 border-b border-gray-100 sm:hidden flex items-center gap-2 overflow-x-auto hide-scrollbar">
+                                    <div className="sticky top-0 bg-white z-20 px-2 py-1.5 border-b border-gray-100 sm:hidden flex items-center gap-2 overflow-x-auto hide-scrollbar">
                                         <button 
                                             onClick={() => setMobileFiltersOpen(true)}
                                             className="flex items-center gap-1 border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-700 whitespace-nowrap bg-white shadow-sm"
@@ -1180,7 +1180,7 @@ export default function Home() {
                                     </div>
                                 )}
 
-                                <div className={isProductView ? "px-3 sm:px-0 pt-3 sm:pt-0 pb-10" : ""}>
+                                <div className={isProductView ? "px-3 sm:px-0 pt-1.5 sm:pt-0 pb-10" : ""}>
                                     <div className="flex gap-4 items-start">
                                 <div className="hidden lg:block w-64 flex-shrink-0">
                                     {/* Product tags as a Zepto-style vertical list.

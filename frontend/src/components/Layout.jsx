@@ -84,7 +84,7 @@ export default function Layout() {
                     </div>
                 </div>
 
-                <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2 sm:py-4">
+                <div className="max-w-7xl mx-auto px-3 sm:px-4 py-1 sm:py-4">
                     <div className="flex items-center justify-between sm:justify-start gap-2 sm:gap-4 sm:mb-0">
                         <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0 cursor-pointer" onClick={() => window.location.href = '/'}>
                             <Package className="w-6 h-6 sm:w-8 sm:h-8 text-emerald-600" />
@@ -146,7 +146,7 @@ export default function Layout() {
                 {/* Portal target: Home.jsx renders search + categories here */}
                 <div
                     id="header-extension"
-                    className={location.pathname === '/' ? 'min-h-[96px] sm:min-h-0' : ''}
+                    className={location.pathname === '/' ? 'min-h-[84px] sm:min-h-0' : ''}
                 ></div>
             </header>
 
