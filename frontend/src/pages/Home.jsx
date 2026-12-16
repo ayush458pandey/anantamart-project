@@ -1083,8 +1083,8 @@ export default function Home() {
                                             <div className="flex overflow-x-auto gap-3 sm:gap-4 pb-1 -mx-3 px-3 scrollbar-hide snap-x">
                                                 {categoryProducts.length === 0 && loadingMore && [1, 2, 3, 4].map((item) => (
                                                     <div key={item} className="flex-shrink-0 w-[160px] sm:w-[200px] snap-start">
-                                                        <div className="h-[278px] sm:h-[326px] rounded-lg sm:rounded-xl bg-white shadow-sm overflow-hidden animate-pulse">
-                                                            <div className="h-[120px] sm:h-[150px] bg-gray-100"></div>
+                                                        <div className="h-[318px] sm:h-[376px] rounded-lg sm:rounded-xl bg-white shadow-sm overflow-hidden animate-pulse">
+                                                            <div className="h-[160px] sm:h-[200px] bg-gray-100"></div>
                                                             <div className="p-3 space-y-2">
                                                                 <div className="h-6 w-20 rounded bg-gray-100"></div>
                                                                 <div className="h-4 w-full rounded bg-gray-100"></div>

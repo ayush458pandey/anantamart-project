@@ -116,7 +116,7 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
         <div className="w-full bg-white rounded-lg sm:rounded-xl shadow-sm hover:shadow-md active:shadow-sm transition-all overflow-hidden touch-manipulation">
             <div
                 className="relative bg-gradient-to-br from-gray-50 to-gray-100 cursor-pointer"
-                style={{ aspectRatio: '4 / 3' }}
+                style={{ aspectRatio: '1 / 1' }}
                 onClick={onViewDetails}
             >
                 <div className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 z-10">
@@ -131,12 +131,12 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
                 {product.image ? (
                     <img
                         src={productImage}
-                        srcSet={getImageSrcSet(product.image, [160, 240, 320, 480])}
-                        sizes="(min-width: 1024px) 180px, (min-width: 640px) 160px, 140px"
+                        srcSet={getImageSrcSet(product.image, [160, 240, 320, 480, 640])}
+                        sizes="(min-width: 1024px) 200px, (min-width: 640px) 180px, 160px"
                         alt={product.name}
                         width="520"
-                        height="390"
-                        className="absolute inset-0 w-full h-full object-contain p-2 sm:p-4"
+                        height="520"
+                        className="absolute inset-0 w-full h-full object-contain p-1 sm:p-2"
                         loading={priority ? "eager" : "lazy"}
                         fetchPriority={priority ? "high" : "auto"}
                         decoding={priority ? "sync" : "async"}
