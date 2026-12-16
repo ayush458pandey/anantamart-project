@@ -816,13 +816,13 @@ export default function Home() {
                                         setSelectedSubcategory(null);
                                         setShowSubcategoryView(true);
                                     }}
-                                    className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg font-medium text-xs sm:text-sm whitespace-nowrap transition-all touch-manipulation ${selectedCategory === 'all'
+                                    className={`flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-lg font-medium text-[10px] leading-tight whitespace-nowrap transition-all touch-manipulation ${selectedCategory === 'all'
                                         ? 'bg-emerald-600 text-white shadow-md'
                                         : 'bg-gray-200 text-gray-700 active:bg-gray-300'
                                         }`}
                                 >
-                                    <Package className={`w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0 ${selectedCategory === 'all' ? 'text-white' : 'text-emerald-600'}`} />
-                                    <span>All Products</span>
+                                    <Package className={`w-5 h-5 flex-shrink-0 ${selectedCategory === 'all' ? 'text-white' : 'text-emerald-600'}`} />
+                                    <span>Home</span>
                                 </button>
 
                                 {categories && categories.map((category) => {
@@ -837,7 +837,7 @@ export default function Home() {
                                                 setSelectedSubcategory(null);
                                                 setShowSubcategoryView(true);
                                             }}
-                                            className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg font-medium text-xs sm:text-sm whitespace-nowrap transition-all touch-manipulation ${isActive
+                                            className={`flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-lg font-medium text-[10px] leading-tight whitespace-nowrap transition-all touch-manipulation ${isActive
                                                 ? 'bg-emerald-600 text-white shadow-md'
                                                 : 'bg-gray-200 text-gray-700 active:bg-gray-300'
                                                 }`}
@@ -846,12 +846,12 @@ export default function Home() {
                                                 <img
                                                     src={getOptimizedImageUrl(category.image, { width: 40 })}
                                                     alt=""
-                                                    className="w-4 h-4 sm:w-5 sm:h-5 rounded-full object-cover flex-shrink-0 bg-white"
+                                                    className="w-5 h-5 rounded-full object-cover flex-shrink-0 bg-white"
                                                 />
                                             ) : (
-                                                <CategoryIcon className={`w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0 ${isActive ? 'text-white' : 'text-emerald-600'}`} />
+                                                <CategoryIcon className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-white' : 'text-emerald-600'}`} />
                                             )}
-                                            <span>{category.short_name || category.name}</span>
+                                            <span className="max-w-[64px] truncate">{category.short_name || category.name}</span>
                                         </button>
                                     );
                                 })}
