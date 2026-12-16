@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Package, Plus, Minus, GitCompare } from 'lucide-react';
+import { Package, Plus, Minus, GitCompare, ChevronDown, ChevronUp } from 'lucide-react';
 import { useComparison } from '../context/useComparison';
 import { formatCaseSize } from '../utils/formatters';
 import { getImageSrcSet, getOptimizedImageUrl } from '../utils/imageUtils';
@@ -15,6 +15,7 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
     const [mode, setMode] = useState('pcs'); // 'pcs' or 'case'
     const [isEditing, setIsEditing] = useState(false);
     const [editValue, setEditValue] = useState('');
+    const [detailsOpen, setDetailsOpen] = useState(false);
     const inputRef = useRef(null);
 
     // Check if this product is in the cart
@@ -273,85 +274,103 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
                     {product.name}
                 </h3>
 
-                <p className="text-[10px] sm:text-[11px] text-gray-500 mb-0.5 sm:mb-1">
-                    SKU: <span className="font-medium text-gray-700">{product.sku}</span>
-                </p>
-
-                {/* Color Options */}
-                {product.available_colors_list && product.available_colors_list.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mb-1 items-center">
-                        {product.available_colors_list.slice(0, 5).map((color, idx) => {
-                            const isHex = color.startsWith('#');
-                            const commonColors = ['red', 'blue', 'green', 'black', 'white', 'yellow', 'orange', 'purple', 'pink', 'gray', 'brown', 'teal', 'indigo', 'cyan', 'lime', 'maroon', 'navy', 'olive', 'silver', 'gold', 'beige'];
-                            const isCommonColor = commonColors.includes(color.toLowerCase());
-                            const isColor = isHex || isCommonColor;
-
-                            if (isColor) {
-                                return (
-                                    <span
-                                        key={idx}
-                                        className="w-3 h-3 rounded-full border border-gray-200 shadow-sm block"
-                                        style={{ backgroundColor: color }}
-                                        title={color}
-                                    />
-                                );
-                            } else {
-                                return (
-                                    <span key={idx} className="px-1 py-0.5 bg-gray-100 border border-gray-200 rounded text-[9px] font-mono font-bold text-gray-600 leading-none">
-                                        {color}
-                                    </span>
-                                );
-                            }
-                        })}
-                        {product.available_colors_list.length > 5 && (
-                            <span className="text-[10px] text-gray-400">+{product.available_colors_list.length - 5}</span>
-                        )}
-                    </div>
-                )}
-
-                {/* Show category/subcategory - CLICKABLE */}
-                {(product.category_name || product.subcategory_name) && (
-                    <p
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            if (product.category && onNavigateToCategory) {
-                                onNavigateToCategory(product.category, product.subcategory);
-                            }
-                        }}
-                        className="text-[10px] sm:text-[11px] text-emerald-600 mb-0.5 sm:mb-1 truncate cursor-pointer hover:underline hover:text-emerald-700"
-                    >
-                        📍 {product.category_name}{product.subcategory_name ? ` › ${product.subcategory_name}` : ''}
-                    </p>
-                )}
-
-                {/* MOQ + Case info */}
+                {/* MOQ stays visible: it is the one detail that changes what
+                    "ADD" does. Everything else is behind the toggle so the
+                    grid fits more products per screen. */}
                 <p className="text-[10px] sm:text-[11px] text-gray-600 mb-1">
                     <span className="font-semibold text-emerald-600">MOQ: {moq === 1 ? unitLabel : `${moq} ${unitLabel}`}</span>
                     {' • '}
                     <span>Case: {formatCaseSize(caseSize, unitLabel)}</span>
                 </p>
 
-                {/* Pcs / Case Toggle */}
-                {caseSize > moq && (
-                    <div className="flex rounded-md overflow-hidden border border-gray-200 text-[10px] sm:text-[11px] font-semibold">
-                        <button
-                            onClick={(e) => { e.stopPropagation(); setMode('pcs'); }}
-                            className={`flex-1 py-1 px-2 transition-colors ${mode === 'pcs'
-                                ? 'bg-emerald-600 text-white'
-                                : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
-                                }`}
-                        >
-                            {unitLabel}
-                        </button>
-                        <button
-                            onClick={(e) => { e.stopPropagation(); setMode('case'); }}
-                            className={`flex-1 py-1 px-2 transition-colors ${mode === 'case'
-                                ? 'bg-emerald-600 text-white'
-                                : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
-                                }`}
-                        >
-                            Case
-                        </button>
+                <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setDetailsOpen(open => !open); }}
+                    aria-expanded={detailsOpen}
+                    className="flex items-center gap-1 text-[10px] sm:text-[11px] font-medium text-emerald-600 hover:text-emerald-700 py-0.5"
+                >
+                    {detailsOpen ? 'Less' : 'Details'}
+                    {detailsOpen
+                        ? <ChevronUp className="w-3 h-3" aria-hidden="true" />
+                        : <ChevronDown className="w-3 h-3" aria-hidden="true" />}
+                </button>
+
+                {detailsOpen && (
+                    <div className="pt-1">
+                        <p className="text-[10px] sm:text-[11px] text-gray-500 mb-0.5 sm:mb-1">
+                            SKU: <span className="font-medium text-gray-700">{product.sku}</span>
+                        </p>
+
+                        {/* Color Options */}
+                        {product.available_colors_list && product.available_colors_list.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mb-1 items-center">
+                                {product.available_colors_list.slice(0, 5).map((color, idx) => {
+                                    const isHex = color.startsWith('#');
+                                    const commonColors = ['red', 'blue', 'green', 'black', 'white', 'yellow', 'orange', 'purple', 'pink', 'gray', 'brown', 'teal', 'indigo', 'cyan', 'lime', 'maroon', 'navy', 'olive', 'silver', 'gold', 'beige'];
+                                    const isCommonColor = commonColors.includes(color.toLowerCase());
+                                    const isColor = isHex || isCommonColor;
+
+                                    if (isColor) {
+                                        return (
+                                            <span
+                                                key={idx}
+                                                className="w-3 h-3 rounded-full border border-gray-200 shadow-sm block"
+                                                style={{ backgroundColor: color }}
+                                                title={color}
+                                            />
+                                        );
+                                    } else {
+                                        return (
+                                            <span key={idx} className="px-1 py-0.5 bg-gray-100 border border-gray-200 rounded text-[9px] font-mono font-bold text-gray-600 leading-none">
+                                                {color}
+                                            </span>
+                                        );
+                                    }
+                                })}
+                                {product.available_colors_list.length > 5 && (
+                                    <span className="text-[10px] text-gray-400">+{product.available_colors_list.length - 5}</span>
+                                )}
+                            </div>
+                        )}
+
+                        {/* Show category/subcategory - CLICKABLE */}
+                        {(product.category_name || product.subcategory_name) && (
+                            <p
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (product.category && onNavigateToCategory) {
+                                        onNavigateToCategory(product.category, product.subcategory);
+                                    }
+                                }}
+                                className="text-[10px] sm:text-[11px] text-emerald-600 mb-0.5 sm:mb-1 truncate cursor-pointer hover:underline hover:text-emerald-700"
+                            >
+                                📍 {product.category_name}{product.subcategory_name ? ` › ${product.subcategory_name}` : ''}
+                            </p>
+                        )}
+
+                        {/* Pcs / Case Toggle */}
+                        {caseSize > moq && (
+                            <div className="flex rounded-md overflow-hidden border border-gray-200 text-[10px] sm:text-[11px] font-semibold">
+                                <button
+                                    onClick={(e) => { e.stopPropagation(); setMode('pcs'); }}
+                                    className={`flex-1 py-1 px-2 transition-colors ${mode === 'pcs'
+                                        ? 'bg-emerald-600 text-white'
+                                        : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+                                        }`}
+                                >
+                                    {unitLabel}
+                                </button>
+                                <button
+                                    onClick={(e) => { e.stopPropagation(); setMode('case'); }}
+                                    className={`flex-1 py-1 px-2 transition-colors ${mode === 'case'
+                                        ? 'bg-emerald-600 text-white'
+                                        : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+                                        }`}
+                                >
+                                    Case
+                                </button>
+                            </div>
+                        )}
                     </div>
                 )}
             </div>

@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     Search, Package,
     Coffee, Utensils, Droplet, Briefcase, Shirt, Home as HomeIcon, Store,
-    ShoppingBag, Box, Tag, Grid, Layers, ChevronLeft, Filter as FilterIcon, HeartPulse
+    ShoppingBag, Box, Tag, Grid, Layers, ChevronRight, Filter as FilterIcon, HeartPulse
 } from 'lucide-react';
 
 import { useProducts } from '../hooks/useProducts';
@@ -887,17 +887,24 @@ export default function Home() {
                             </span>
                         </h2>
                     ) : selectedSubcategory && activeSubcategory ? (
-                        <div>
-                            <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        /* Breadcrumb replaces the old eyebrow + heading + back
+                           button, which together took three lines above the
+                           grid. The category crumb is the way back. */
+                        <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm min-w-0">
+                            <button
+                                onClick={handleBackToSubcategories}
+                                className="font-medium text-emerald-600 hover:text-emerald-700 hover:underline truncate max-w-[45%]"
+                            >
                                 {currentCategoryName}
-                            </span>
-                            <h2 className="text-xl sm:text-2xl font-bold text-emerald-800 flex items-center gap-2 mt-0.5">
+                            </button>
+                            <ChevronRight className="w-4 h-4 text-gray-400 flex-shrink-0" aria-hidden="true" />
+                            <span className="font-bold text-gray-900 truncate" aria-current="page">
                                 {activeSubcategory.name}
-                                <span className="text-xs font-normal text-gray-500 bg-gray-100 px-2 py-1 rounded-full border border-gray-200">
-                                    {displayedProducts.length} items
-                                </span>
-                            </h2>
-                        </div>
+                            </span>
+                            <span className="ml-1 flex-shrink-0 text-[11px] font-normal text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded-full border border-gray-200">
+                                {displayedProducts.length}
+                            </span>
+                        </nav>
                     ) : (
                         <h2 className="text-base sm:text-lg font-bold text-gray-800">
                             {selectedCategory === 'all' ? 'All Products' : currentCategoryName}
@@ -979,17 +986,6 @@ export default function Home() {
                         </div>
                     </div>
                 </div>
-            )}
-
-            {/* Subcategory Navigation (Back Button) */}
-            {selectedSubcategory && (
-                <button
-                    onClick={handleBackToSubcategories}
-                    className="flex items-center text-sm font-medium text-emerald-600 hover:text-emerald-700 mb-3 px-1 transition-colors group"
-                >
-                    <ChevronLeft className="w-5 h-5 mr-1 group-hover:-translate-x-1 transition-transform" />
-                    Back to {currentCategoryName}
-                </button>
             )}
 
             {/* MAIN PRODUCT DISPLAY */}
