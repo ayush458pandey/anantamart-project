@@ -1160,7 +1160,7 @@ export default function Home() {
                         <div className={isProductView ? "flex h-[calc(100vh-130px)] sm:h-auto -mx-3 sm:mx-0 sm:block" : ""}>
                             {/* Mobile Left Sidebar (Only visible in product view) */}
                             {isProductView && (
-                                <div className="w-[80px] flex-shrink-0 bg-[#f3f4f6] overflow-y-auto hide-scrollbar sm:hidden h-full border-r border-gray-200">
+                                <div className="w-[76px] flex-shrink-0 bg-white overflow-y-auto scrollbar-hide sm:hidden h-full border-r border-gray-100">
                                     {loadingFilters ? (
                                         <TagDirectorySkeleton />
                                     ) : (
@@ -1181,7 +1181,7 @@ export default function Home() {
                             <div className={isProductView ? "flex-1 overflow-y-auto h-full sm:h-auto sm:overflow-visible bg-white relative" : ""}>
                                 {/* Sticky Filter Header for Mobile */}
                                 {isProductView && (
-                                    <div className="sticky top-0 bg-white z-20 px-2 py-1.5 border-b border-gray-100 sm:hidden flex items-center gap-2 overflow-x-auto hide-scrollbar">
+                                    <div className="sticky top-0 bg-white z-20 px-2 py-1.5 border-b border-gray-100 sm:hidden flex items-center gap-2 overflow-x-auto scrollbar-hide">
                                         <button 
                                             onClick={() => setMobileFiltersOpen(true)}
                                             className="flex items-center gap-1 border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-700 whitespace-nowrap bg-white shadow-sm"
@@ -1300,10 +1300,10 @@ export default function Home() {
 // Prevents the previous category's tags from flashing before the new ones arrive.
 function TagDirectorySkeleton() {
     return (
-        <div className="flex flex-col py-2 w-full animate-pulse">
+        <div className="flex flex-col w-full animate-pulse">
             {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-                <div key={i} className="relative flex flex-col items-center py-3">
-                    <div className="w-14 h-14 rounded-full bg-gray-200 mb-1" />
+                <div key={i} className="relative flex flex-col items-center gap-1 px-1 py-2.5">
+                    <div className="h-12 w-12 rounded-xl bg-gray-200" />
                     <div className="h-2.5 w-10 rounded bg-gray-200" />
                 </div>
             ))}
