@@ -355,11 +355,12 @@ class ProductViewSet(viewsets.ModelViewSet):
         # All tags that could appear for this category:
         # 1. Tags in groups linked to this category
         # 2. Tags linked to subcategories of this category (regardless of group)
+        # A group with no categories assigned is NOT a wildcard: it is a global
+        # group (e.g. "Business Type") that must not leak into every category.
         tags = ProductTag.objects.filter(
             is_active=True
         ).filter(
             Q(group__categories__id=category_id) |
-            Q(group__categories__isnull=True, group__isnull=False) |
             Q(subcategories__id__in=category_subcategory_ids)
         ).distinct().select_related('group').prefetch_related('subcategories')
         
