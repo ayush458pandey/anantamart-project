@@ -763,7 +763,7 @@ export default function Home() {
                     <Search className="w-4 h-4 text-gray-400 flex-shrink-0" />
                     <input
                         type="text"
-                        placeholder="Search products..."
+                        placeholder="Search..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         className="flex-1 ml-2 bg-transparent outline-none text-base min-w-0"
