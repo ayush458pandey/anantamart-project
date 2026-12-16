@@ -850,9 +850,12 @@ export default function Home() {
                 document.getElementById('header-extension')
             )}
 
-            {/* Brand Horizontal Scroll — shown on the category landing view and
-                inside a subcategory, matching the original layout. */}
-            {showBrandRail && visibleBrands.length > 0 && (
+            {/* Brand Horizontal Scroll — shown on the category landing view only.
+                Inside a subcategory it stacked a sixth band above the products
+                (pills, rail, eyebrow, heading, back link, filter row) and pushed
+                the grid below the fold. Brands stay reachable from the Brand
+                filter in the filter tab. */}
+            {!selectedSubcategory && showBrandRail && visibleBrands.length > 0 && (
                 <div className="mb-5">
                     <div className="flex items-center justify-between mb-3 px-1">
                         <h3 className="text-base sm:text-lg font-bold text-gray-800">
