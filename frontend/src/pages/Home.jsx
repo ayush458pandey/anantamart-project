@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     Search, Package,
     Coffee, Utensils, Droplet, Briefcase, Shirt, Home as HomeIcon, Store,
-    ShoppingBag, Box, Tag, Grid, Layers, ChevronRight, Filter as FilterIcon, HeartPulse
+    ShoppingBag, Box, Tag, Grid, Layers, ChevronRight, ChevronDown, ChevronUp, Filter as FilterIcon, HeartPulse
 } from 'lucide-react';
 
 import { useProducts } from '../hooks/useProducts';
@@ -97,6 +97,7 @@ export default function Home() {
     const [selectedBrand, setSelectedBrand] = useState(null);
     const [loadingBrands, setLoadingBrands] = useState(false);
     const [showBrandRail, setShowBrandRail] = useState(false);
+    const [brandRailOpen, setBrandRailOpen] = useState(false);
     const [showAllBrands, setShowAllBrands] = useState(false);
     const [filterOptions, setFilterOptions] = useState(null);
     const [businessTags, setBusinessTags] = useState([]);
@@ -842,15 +843,7 @@ export default function Home() {
                                                 : 'bg-gray-200 text-gray-700 active:bg-gray-300'
                                                 }`}
                                         >
-                                            {category.image ? (
-                                                <img
-                                                    src={getOptimizedImageUrl(category.image, { width: 40 })}
-                                                    alt=""
-                                                    className="w-5 h-5 rounded-full object-cover flex-shrink-0 bg-white"
-                                                />
-                                            ) : (
-                                                <CategoryIcon className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-white' : 'text-emerald-600'}`} />
-                                            )}
+                                            <CategoryIcon className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-white' : 'text-emerald-600'}`} />
                                             <span className="max-w-[64px] truncate">{category.short_name || category.name}</span>
                                         </button>
                                     );
@@ -873,18 +866,33 @@ export default function Home() {
                         <h3 className="text-base sm:text-lg font-bold text-gray-800">
                             Browse by Brand
                         </h3>
-                        <button
-                            onClick={() => openAllBrands()}
-                            className="text-xs sm:text-sm font-medium text-emerald-600 hover:text-emerald-700 transition-colors flex items-center gap-1"
-                        >
-                            View All <span className="text-lg">›</span>
-                        </button>
+                        <div className="flex items-center gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setBrandRailOpen(open => !open)}
+                                aria-expanded={brandRailOpen}
+                                className="flex items-center gap-1 text-xs sm:text-sm font-medium text-emerald-600 hover:text-emerald-700 py-0.5"
+                            >
+                                {brandRailOpen ? 'Less' : 'More'}
+                                {brandRailOpen
+                                    ? <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                                    : <ChevronDown className="w-4 h-4" aria-hidden="true" />}
+                            </button>
+                            <button
+                                onClick={() => openAllBrands()}
+                                className="text-xs sm:text-sm font-medium text-emerald-600 hover:text-emerald-700 transition-colors flex items-center gap-1"
+                            >
+                                View All <span className="text-lg">›</span>
+                            </button>
+                        </div>
                     </div>
-                    <BrandGrid
-                        brands={visibleBrands}
-                        onBrandClick={(brand) => selectBrand(brand)}
-                        isLoading={loadingBrands}
-                    />
+                    {brandRailOpen && (
+                        <BrandGrid
+                            brands={visibleBrands}
+                            onBrandClick={(brand) => selectBrand(brand)}
+                            isLoading={loadingBrands}
+                        />
+                    )}
                 </div>
             )}
 
