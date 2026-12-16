@@ -758,10 +758,10 @@ export default function Home() {
 
             {/* Mobile Search + Category Tabs - rendered inside header via portal */}
             {document.getElementById('header-extension') && createPortal(
-                <div className="px-3 sm:px-4 pb-1.5 pt-0.5 bg-white sm:hidden">
+                <div className="px-3 sm:px-4 pb-1 pt-0.5 bg-white sm:hidden">
                     {/* Search Bar */}
-                    <div className="flex items-center bg-gray-100 rounded-lg px-3 py-1.5 mb-1.5">
-                        <Search className="w-5 h-5 text-gray-400 flex-shrink-0" />
+                    <div className="flex items-center bg-gray-100 rounded-lg px-2.5 py-1 mb-1">
+                        <Search className="w-4 h-4 text-gray-400 flex-shrink-0" />
                         <input
                             type="text"
                             placeholder="Search products..."
