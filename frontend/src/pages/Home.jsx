@@ -756,21 +756,25 @@ export default function Home() {
                 document.getElementById('desktop-search-container')
             )}
 
-            {/* Mobile Search + Category Tabs - rendered inside header via portal */}
+            {/* Mobile search input, portalled into the header row between the
+                logo and the cart so it shares that row instead of taking its own. */}
+            {document.getElementById('mobile-search-slot') && createPortal(
+                <div className="flex items-center bg-gray-100 rounded-lg px-2.5 py-1.5">
+                    <Search className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                    <input
+                        type="text"
+                        placeholder="Search products..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="flex-1 ml-2 bg-transparent outline-none text-base min-w-0"
+                    />
+                </div>,
+                document.getElementById('mobile-search-slot')
+            )}
+
+            {/* Mobile Category Tabs - rendered inside header via portal */}
             {document.getElementById('header-extension') && createPortal(
                 <div className="px-3 sm:px-4 pb-1 pt-0.5 bg-white sm:hidden">
-                    {/* Search Bar */}
-                    <div className="flex items-center bg-gray-100 rounded-lg px-2.5 py-1 mb-1">
-                        <Search className="w-4 h-4 text-gray-400 flex-shrink-0" />
-                        <input
-                            type="text"
-                            placeholder="Search products..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="flex-1 ml-2 bg-transparent outline-none text-base min-w-0"
-                        />
-                    </div>
-
                     {/* Category/Subcategory Tabs */}
                     <div className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-hide">
                         {isProductView && subcategories && subcategories.length > 0 ? (
@@ -838,7 +842,15 @@ export default function Home() {
                                                 : 'bg-gray-200 text-gray-700 active:bg-gray-300'
                                                 }`}
                                         >
-                                            <CategoryIcon className={`w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0 ${isActive ? 'text-white' : 'text-emerald-600'}`} />
+                                            {category.image ? (
+                                                <img
+                                                    src={getOptimizedImageUrl(category.image, { width: 40 })}
+                                                    alt=""
+                                                    className="w-4 h-4 sm:w-5 sm:h-5 rounded-full object-cover flex-shrink-0 bg-white"
+                                                />
+                                            ) : (
+                                                <CategoryIcon className={`w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0 ${isActive ? 'text-white' : 'text-emerald-600'}`} />
+                                            )}
                                             <span>{category.short_name || category.name}</span>
                                         </button>
                                     );

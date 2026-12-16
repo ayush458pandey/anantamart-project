@@ -108,6 +108,17 @@ export default function Layout() {
                             )}
                         </div>
 
+                        {/* Mobile search slot: Home.jsx portals the live search input
+                            here so it sits between the logo and the cart. */}
+                        <div className="flex-1 min-w-0 sm:hidden" id="mobile-search-slot">
+                            {location.pathname !== '/' && (
+                                <div className="flex items-center bg-gray-100 rounded-lg px-2.5 py-1.5 cursor-pointer" onClick={() => navigate('/')}>
+                                    <Search className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                                    <span className="flex-1 ml-2 text-gray-400 text-sm truncate">Search products...</span>
+                                </div>
+                            )}
+                        </div>
+
                         <div className="ml-auto flex items-center gap-0 sm:gap-1">
                             <button
                                 onClick={() => navigate('/cart')}
@@ -150,7 +161,7 @@ export default function Layout() {
                 {/* Portal target: Home.jsx renders search + categories here */}
                 <div
                     id="header-extension"
-                    className={location.pathname === '/' ? 'min-h-[76px] sm:min-h-0' : ''}
+                    className={location.pathname === '/' ? 'min-h-[44px] sm:min-h-0' : ''}
                 ></div>
             </header>
 
