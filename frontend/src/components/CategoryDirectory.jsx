@@ -2,23 +2,35 @@ import React from 'react';
 import {
     Scissors, Armchair, Sparkles, Coffee,
     Utensils, Droplet, Briefcase, Shirt,
-    Home, Grid, Package, HeartPulse
+    Home, Grid, Package, HeartPulse,
+    Pencil, Plug, Gift, PartyPopper, Wrench, Factory, Baby, ToyBrick
 } from 'lucide-react';
 import { getImageSrcSet, getOptimizedImageUrl } from '../utils/imageUtils';
 
+// Ordered most-specific first so "sewing machine parts" does not fall through
+// to a generic bucket and "kids care" does not hit "care".
+const CATEGORY_ICON_RULES = [
+    ['cosmetic', Sparkles], ['beauty', Sparkles], ['salon', Scissors],
+    ['sewing', Scissors], ['tailor', Shirt], ['cloth', Shirt], ['apparel', Shirt],
+    ['stationery', Pencil], ['school', Pencil], ['pen', Pencil],
+    ['electrical', Plug], ['electronic', Plug],
+    ['gift', Gift], ['party', PartyPopper],
+    ['hardware', Wrench], ['tool', Wrench], ['cutting', Wrench],
+    ['health', HeartPulse], ['medical', HeartPulse], ['pharma', HeartPulse],
+    ['hotel', Utensils], ['kitchen', Utensils], ['utensil', Utensils],
+    ['restaurant', Utensils], ['food', Coffee], ['beverage', Coffee],
+    ['industrial', Factory], ['consumable', Factory],
+    ['kids', Baby], ['baby', Baby], ['toy', ToyBrick],
+    ['office', Briefcase], ['clean', Droplet],
+    ['furniture', Armchair], ['chair', Armchair],
+    ['home', Home], ['grid', Grid],
+];
+
 const getCategoryIcon = (categoryName) => {
     const name = categoryName?.toLowerCase() || '';
-    if (name.includes('scissor') || name.includes('cut')) return Scissors;
-    if (name.includes('furniture') || name.includes('chair')) return Armchair;
-    if (name.includes('cosmetic') || name.includes('beauty')) return Sparkles;
-    if (name.includes('health') || name.includes('medical') || name.includes('pharma')) return HeartPulse;
-    if (name.includes('hotel') || name.includes('kitchen suppli')) return Utensils;
-    if (name.includes('food') || name.includes('beverage')) return Coffee;
-    if (name.includes('utensil') || name.includes('restaurant')) return Utensils;
-    if (name.includes('clean')) return Droplet;
-    if (name.includes('office')) return Briefcase;
-    if (name.includes('cloth') || name.includes('apparel')) return Shirt;
-    if (name.includes('home')) return Home;
+    for (const [key, icon] of CATEGORY_ICON_RULES) {
+        if (name.includes(key)) return icon;
+    }
     return Package;
 };
 

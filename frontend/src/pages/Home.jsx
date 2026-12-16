@@ -4,7 +4,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     Search, Package,
     Coffee, Utensils, Droplet, Briefcase, Shirt, Home as HomeIcon, Store,
-    ShoppingBag, Box, Tag, Grid, Layers, ChevronRight, ChevronDown, ChevronUp, Filter as FilterIcon, HeartPulse
+    ShoppingBag, Box, Tag, Grid, Layers, ChevronRight, ChevronDown, ChevronUp, Filter as FilterIcon, HeartPulse,
+    Sparkles, Scissors, Pencil, Plug, Gift, PartyPopper, Wrench, Factory, Baby, ToyBrick
 } from 'lucide-react';
 
 import { useProducts } from '../hooks/useProducts';
@@ -34,22 +35,30 @@ const ViewFallback = () => (
 );
 
 // --- HELPER FUNCTIONS ---
+// Ordered most-specific first: "sewing machine parts" must not fall through
+// to the generic "machine" bucket, and "kids care" must not hit "care".
+const CATEGORY_ICON_RULES = [
+    ['cosmetic', Sparkles], ['beauty', Sparkles], ['salon', Scissors],
+    ['sewing', Scissors], ['tailor', Shirt], ['cloth', Shirt], ['apparel', Shirt],
+    ['stationery', Pencil], ['school', Pencil], ['pen', Pencil],
+    ['electrical', Plug], ['electronic', Plug],
+    ['gift', Gift], ['party', PartyPopper],
+    ['hardware', Wrench], ['tool', Wrench], ['cutting', Wrench],
+    ['health', HeartPulse], ['medical', HeartPulse], ['pharma', HeartPulse],
+    ['hotel', Utensils], ['kitchen', Utensils], ['utensil', Utensils],
+    ['restaurant', Utensils], ['food', Coffee], ['beverage', Coffee],
+    ['industrial', Factory], ['consumable', Factory],
+    ['kids', Baby], ['baby', Baby], ['toy', ToyBrick],
+    ['office', Briefcase], ['clean', Droplet],
+    ['home', HomeIcon], ['store', Store], ['shopping', ShoppingBag],
+    ['bag', ShoppingBag], ['tag', Tag], ['grid', Grid], ['layers', Layers],
+];
+
 const getCategoryIcon = (category) => {
     if (!category) return Package;
-    const iconName = category.icon?.toLowerCase() || '';
-    const categoryName = category.name?.toLowerCase() || '';
-    const iconMap = {
-        'package': Package, 'box': Box, 'coffee': Coffee, 'food': Coffee,
-        'beverage': Coffee, 'utensils': Utensils, 'restaurant': Utensils,
-        'hotel': Utensils, 'kitchen suppli': Utensils,
-        'droplet': Droplet, 'cleaning': Droplet, 'briefcase': Briefcase,
-        'office': Briefcase, 'shirt': Shirt, 'apparel': Shirt,
-        'home': HomeIcon, 'store': Store, 'shopping': ShoppingBag,
-        'bag': ShoppingBag, 'tag': Tag, 'grid': Grid, 'layers': Layers,
-        'health': HeartPulse, 'medical': HeartPulse, 'pharma': HeartPulse,
-    };
-    for (const [key, icon] of Object.entries(iconMap)) {
-        if (iconName.includes(key) || categoryName.includes(key)) return icon;
+    const haystack = `${category.icon || ''} ${category.name || ''} ${category.short_name || ''}`.toLowerCase();
+    for (const [key, icon] of CATEGORY_ICON_RULES) {
+        if (haystack.includes(key)) return icon;
     }
     return Package;
 };
