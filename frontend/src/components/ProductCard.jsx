@@ -120,18 +120,17 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
                 style={{ aspectRatio: '1 / 1' }}
                 onClick={onViewDetails}
             >
-                <div className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 z-10">
+                {/* MOQ rides on the image so it stays visible without costing
+                    a text line under the product name. Stacked under the stock
+                    badge because the two do not fit side by side on a 2-up
+                    mobile card. */}
+                <div className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 z-10 flex flex-col items-start gap-1">
                     <span className={`text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full ${product.stock_status === 'in-stock'
                         ? 'bg-green-600 text-white'
                         : 'bg-orange-500 text-white'
                         }`}>
                         {product.stock_status === 'in-stock' ? 'In Stock' : 'Out of Stock'}
                     </span>
-                </div>
-
-                {/* MOQ rides on the image so it stays visible without costing
-                    a text line under the product name. */}
-                <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 z-10">
                     <span className="text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-white/95 text-emerald-700 shadow-sm">
                         MOQ {moq === 1 ? unitLabel : `${moq} ${unitLabel}`}
                     </span>
