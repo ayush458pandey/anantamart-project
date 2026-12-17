@@ -35,7 +35,7 @@ export default function Layout() {
                 <div className="bg-[#5b0f75] text-white">
                     <div className="max-w-7xl mx-auto flex min-h-11 items-center justify-between gap-2 px-3 text-[11px] sm:h-9 sm:px-4 sm:text-xs">
                         <p className="min-w-0 flex-1 truncate font-medium">
-                            <span className="text-[13px] sm:text-sm font-extrabold tracking-tight">Anantamart</span>
+                            <span className="font-brand text-[13px] sm:text-sm font-extrabold tracking-tight">Anantamart</span>
                             <span className="mx-1.5 opacity-50" aria-hidden="true">·</span>
                             <span className="sm:hidden">B2B Wholesale</span>
                             <span className="hidden sm:inline">B2B Wholesale Platform</span>
