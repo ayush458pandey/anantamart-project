@@ -1,3 +1,26 @@
+/**
+ * Human label for a Minimum Order Quantity.
+ *
+ * `moq` counts orderable units and `unitLabel` says what one unit holds:
+ * "1 pack" (the default) or a multi-piece pack such as "12 pcs".
+ *
+ * A single-piece unit adds nothing, so the MOQ reads as a bare number —
+ * "100", not "100 1 pack". A multi-piece pack is reported as the total pieces
+ * the minimum covers, so buyers see "100 pcs" instead of "10 × 10 pcs".
+ */
+export const formatMoq = (moq, unitLabel) => {
+    const qty = Number(moq) || 1;
+    const safeUnit = String(unitLabel || '').trim();
+    const match = safeUnit.match(/^(\d+)\s*(.+)$/);
+    if (!match) return String(qty);
+
+    const pieces = parseInt(match[1], 10);
+    const base = match[2].trim() || 'pcs';
+    if (pieces <= 1) return String(qty);
+
+    return `${qty * pieces} ${base}`;
+};
+
 export const formatCaseSize = (caseSize, unitLabel) => {
     if (!caseSize) return '';
     const safeUnit = String(unitLabel || '').trim();

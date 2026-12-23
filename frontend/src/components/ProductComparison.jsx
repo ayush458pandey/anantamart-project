@@ -2,6 +2,7 @@ import React from 'react'; // Added React import just in case
 import { X, Plus, ShoppingCart, Star, Package } from 'lucide-react';
 import { useComparison } from '../context/useComparison';
 import { useCart } from '../context/useCart';
+import { formatMoq } from '../utils/formatters';
 
 export default function ProductComparison({ onClose }) {
   const { compareList, removeFromCompare, clearCompare } = useComparison();
@@ -159,9 +160,8 @@ export default function ProductComparison({ onClose }) {
                     values={compareList.map((p) => (
                       <div key={p.id} className="text-center">
                         <span className="font-bold text-base text-emerald-600">
-                          {p.moq}
+                          {formatMoq(p.moq, p.unit)}
                         </span>
-                        <span className="text-[10px] text-gray-600 ml-0.5">units</span>
                       </div>
                     ))}
                   />
@@ -450,9 +450,8 @@ export default function ProductComparison({ onClose }) {
                   values={compareList.map((p) => (
                     <div key={p.id} className="text-center">
                       <span className="font-bold text-lg text-emerald-600">
-                        {p.moq}
+                        {formatMoq(p.moq, p.unit)}
                       </span>
-                      <span className="text-sm text-gray-600 ml-1">units</span>
                     </div>
                   ))}
                 />

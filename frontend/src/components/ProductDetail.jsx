@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { X, ArrowLeft, Plus, Minus, ShoppingCart, Package, Truck, Shield } from 'lucide-react';
 import { useCart } from '../context/useCart';
 import { useToast } from '../context/useToast';
-import { formatCaseSize } from '../utils/formatters';
+import { formatCaseSize, formatMoq } from '../utils/formatters';
 
 // Smart price formatter: shows decimals only when needed (e.g., 100, 99.25, 0.50)
 const formatPrice = (price) => {
@@ -699,7 +699,7 @@ export default function ProductDetail({ product, onClose, onAddToCart, onBrandCl
                     {product.dietary_preference && <DetailRow label="Dietary Preference" value={product.dietary_preference} />}
                     <DetailRow
                       label="MOQ"
-                      value={effectiveMoq === 1 ? (product.unit || 'unit') : `${effectiveMoq} ${product.unit || 'units'}`}
+                      value={formatMoq(effectiveMoq, product.unit)}
                     />
                     <DetailRow label="Case Size" value={formatCaseSize(effectiveCaseSize, product.unit)} />
                     <DetailRow label="Stock Available" value={`${effectiveStock} units`} />

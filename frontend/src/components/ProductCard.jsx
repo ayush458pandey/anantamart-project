@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Package, Plus, Minus, GitCompare, ChevronDown, ChevronUp } from 'lucide-react';
 import { useComparison } from '../context/useComparison';
-import { formatCaseSize } from '../utils/formatters';
+import { formatCaseSize, formatMoq } from '../utils/formatters';
 import { getImageSrcSet, getOptimizedImageUrl } from '../utils/imageUtils';
 
 // Smart price formatter: shows decimals only when needed (e.g., 100, 99.25, 0.50)
@@ -132,7 +132,7 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
                         {product.stock_status === 'in-stock' ? 'In Stock' : 'Out of Stock'}
                     </span>
                     <span className="text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-white/95 text-emerald-700 shadow-sm">
-                        MOQ {moq === 1 ? unitLabel : `${moq} ${unitLabel}`}
+                        MOQ {formatMoq(moq, unitLabel)}
                     </span>
                 </div>
 
