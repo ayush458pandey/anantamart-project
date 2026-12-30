@@ -90,6 +90,17 @@ class OrderViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(order)
         return Response(serializer.data)
 
+    @action(detail=True, methods=['post'])
+    def cancel(self, request, pk=None):
+        """Cancel an order before it ships and restore its stock."""
+        order = self.get_object()
+        try:
+            order = OrderService.cancel_order(order)
+        except ValueError as e:
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        serializer = self.get_serializer(order)
+        return Response(serializer.data)
+
 
 # STOCK VALIDATION BEFORE PAYMENT
 @api_view(['POST'])

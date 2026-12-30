@@ -10,6 +10,7 @@ import razorpay
 from django.conf import settings
 from django.db import transaction
 from django.db.models import F
+from django.utils import timezone
 
 from apps.cart.models import Cart
 from apps.products.models import Product, ProductVariant
@@ -221,7 +222,7 @@ class OrderService:
     def update_order_status(cls, order, new_status):
         """Update order status with timestamp tracking."""
         order.status = new_status
-        now = datetime.now()
+        now = timezone.now()
         
         if new_status == 'confirmed' and not order.confirmed_at:
             order.confirmed_at = now
@@ -234,6 +235,48 @@ class OrderService:
         
         order.save()
         return order
+
+    # Statuses a customer may still cancel. Once shipped the goods are with
+    # the courier, so cancellation has to go through support instead.
+    CANCELLABLE_STATUSES = ('pending', 'confirmed', 'packed')
+
+    @classmethod
+    def cancel_order(cls, order):
+        """Cancel an order and put its stock back.
+
+        Raises ValueError when the order is no longer cancellable.
+        """
+        if order.status == 'cancelled':
+            raise ValueError('This order is already cancelled.')
+        if order.status not in cls.CANCELLABLE_STATUSES:
+            raise ValueError(
+                'This order can no longer be cancelled. Please contact support.'
+            )
+
+        with transaction.atomic():
+            # Lock the order row so two cancel requests cannot both restore stock.
+            locked = Order.objects.select_for_update().get(pk=order.pk)
+            if locked.status == 'cancelled':
+                raise ValueError('This order is already cancelled.')
+
+            for item in locked.items.select_related('variant_ref', 'product'):
+                if item.variant_ref_id:
+                    ProductVariant.objects.filter(id=item.variant_ref_id).update(
+                        stock=F('stock') + item.quantity
+                    )
+                    variant = ProductVariant.objects.get(id=item.variant_ref_id)
+                    cls._update_variant_stock_status(variant)
+                else:
+                    Product.objects.filter(id=item.product_id).update(
+                        stock=F('stock') + item.quantity
+                    )
+                    product = Product.objects.get(id=item.product_id)
+                    cls._update_stock_status(product)
+
+            locked.status = 'cancelled'
+            locked.save(update_fields=['status', 'updated_at'])
+
+        return locked
 
 
 class PaymentService:
