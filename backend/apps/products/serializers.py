@@ -103,7 +103,9 @@ class ProductTagInlineSerializer(serializers.ModelSerializer):
         return obj.group.slug if obj.group else None
 
     def get_subcategory_ids(self, obj):
-        return list(obj.subcategories.values_list('id', flat=True))
+        # Use the prefetched relation when available; .values_list() would
+        # bypass the prefetch cache and fire one query per tag.
+        return [sc.id for sc in obj.subcategories.all()]
 
 class ProductTagSerializer(OptimizedImageMixin, serializers.ModelSerializer):
     image_url = serializers.SerializerMethodField()
@@ -247,6 +249,23 @@ class ProductSerializer(OptimizedImageMixin, serializers.ModelSerializer):
 #   * Products are always created as drafts (is_active=False).
 #   * Nested images / tiers / variants are created inside one transaction.
 # =============================================================================
+
+
+class ProductListSerializer(ProductSerializer):
+    """Lighter ProductSerializer for the paginated list endpoint.
+
+    The list is fetched for every product (~500 rows) on storefront load, so
+    fields that only the detail page or comparison view needs are dropped
+    here. Everything the grid, filters, search and comparison read is kept,
+    and `image_url` already covers the main image (the `images` gallery is
+    detail-only).
+    """
+
+    class Meta(ProductSerializer.Meta):
+        fields = [
+            f for f in ProductSerializer.Meta.fields
+            if f not in ('images', 'brand_logo', 'tiers', 'available_colors')
+        ]
 
 
 class ProductImageWriteSerializer(serializers.ModelSerializer):

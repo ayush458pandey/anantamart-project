@@ -1,3 +1,5 @@
+from decimal import Decimal, InvalidOperation
+
 from rest_framework import viewsets, filters
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -6,21 +8,48 @@ from django_filters.rest_framework import DjangoFilterBackend
 from django.db.models import Count, Q
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import cache_page
+from core.pagination import CataloguePagination
 from core.permissions import IsAdminOrReadOnly
 from .models import Product, Category, Subcategory, Brand, TagGroup, ProductTag
-from .serializers import ProductSerializer, CategorySerializer, SubcategorySerializer, BrandSerializer, TagGroupSerializer
+from .serializers import (
+    ProductSerializer, ProductListSerializer, CategorySerializer,
+    SubcategorySerializer, BrandSerializer, TagGroupSerializer,
+)
 
 ACTIVE_BRAND_OR_UNBRANDED = Q(brand_ref__isnull=True) | Q(brand_ref__is_active=True)
 
 
 class ProductViewSet(viewsets.ModelViewSet):
-    queryset = Product.objects.filter(is_active=True).filter(
+    base_queryset = Product.objects.filter(is_active=True).filter(
         ACTIVE_BRAND_OR_UNBRANDED
     ).select_related(
         'category', 'subcategory', 'brand_ref'
-    ).prefetch_related('tiers', 'images', 'tags__group', 'variants')
+    ).prefetch_related(
+        'tiers', 'images', 'tags__group', 'tags__subcategories', 'variants'
+    )
+    queryset = base_queryset
     serializer_class = ProductSerializer
     permission_classes = [IsAdminOrReadOnly]
+
+    @property
+    def paginator(self):
+        """Use CataloguePagination when the caller asks for a page size.
+
+        Plain requests keep whatever the settings-level paginator would do,
+        while ``?page_size=...`` lets the storefront pull the whole catalogue
+        in one round trip.
+        """
+        if not hasattr(self, '_paginator'):
+            request = getattr(self, 'request', None)
+            params = getattr(request, 'query_params', {}) or {}
+            if 'page_size' in params:
+                self._paginator = CataloguePagination()
+            elif self.pagination_class is None:
+                self._paginator = None
+            else:
+                self._paginator = self.pagination_class()
+        return self._paginator
+
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     
     # Add brand and subcategory to filterset_fields
@@ -30,10 +59,16 @@ class ProductViewSet(viewsets.ModelViewSet):
     ordering_fields = ['base_price', 'created_at', 'name']
     ordering = ['-created_at']
     
-    @method_decorator(cache_page(300))
     def list(self, request, *args, **kwargs):
-        """Cache product list for 5 minutes"""
-        return super().list(request, *args, **kwargs)
+        """Cache the public catalogue for 5 minutes.
+
+        Staff see products from deactivated categories, so their responses must
+        never be written to (or served from) the shared cache entry.
+        """
+        user = getattr(request, 'user', None)
+        if user and user.is_authenticated and user.is_staff:
+            return super().list(request, *args, **kwargs)
+        return cache_page(300)(super().list)(request, *args, **kwargs)
     
     def get_queryset(self):
         """
@@ -41,6 +76,13 @@ class ProductViewSet(viewsets.ModelViewSet):
         Supports comma-separated values: ?brands=Samsung,Apple&subcategories=1,2
         """
         queryset = super().get_queryset()
+
+        # The list serializer drops images / tiers, so there is no point
+        # prefetching them for the paginated catalogue.
+        if self.action == 'list':
+            queryset = queryset.prefetch_related(None).select_related(
+                'category', 'subcategory', 'brand_ref'
+            ).prefetch_related('tags__group', 'tags__subcategories', 'variants')
 
         # A deactivated category is no longer sold, so its products must not
         # appear on the storefront. Staff keep full visibility for management.
@@ -65,6 +107,21 @@ class ProductViewSet(viewsets.ModelViewSet):
             if subcategory_list:
                 queryset = queryset.filter(subcategory_id__in=subcategory_list)
         
+        # Filter by price range (inclusive). Lets the storefront ask the server
+        # for a slice instead of downloading the whole catalogue.
+        min_price = self.request.query_params.get('min_price', '')
+        max_price = self.request.query_params.get('max_price', '')
+        if min_price:
+            try:
+                queryset = queryset.filter(base_price__gte=Decimal(min_price))
+            except (InvalidOperation, ValueError):
+                pass
+        if max_price:
+            try:
+                queryset = queryset.filter(base_price__lte=Decimal(max_price))
+            except (InvalidOperation, ValueError):
+                pass
+
         # Filter by tags (OR within group, AND across groups; ungrouped tags use OR)
         tags_param = self.request.query_params.get('tags', '')
         if tags_param:
@@ -85,12 +142,22 @@ class ProductViewSet(viewsets.ModelViewSet):
         
         return queryset
     
+    def get_serializer_class(self):
+        """Use the trimmed serializer for the paginated list.
+
+        Detail and write actions keep the full ProductSerializer, so the
+        single-product response shape is unchanged.
+        """
+        if self.action == 'list':
+            return ProductListSerializer
+        return ProductSerializer
+
     def get_serializer_context(self):
         """Add request context to serializer for full image URLs"""
         context = super().get_serializer_context()
         context['request'] = self.request
         return context
-    
+
     @action(detail=False, methods=['get'], url_path=r'by-slug/(?P<slug>[^/.]+)')
     def by_slug(self, request, slug=None):
         """Retrieve a single product by its slug. Usage: /api/products/by-slug/<slug>/"""

@@ -49,7 +49,8 @@ export const useProducts = () => {
       }
 
       const categoriesPromise = axios.get('/categories/');
-      const firstProductsPromise = axios.get('/products/');
+      // Ask for the whole catalogue in one request instead of walking six pages.
+      const firstProductsPromise = axios.get('/products/', { params: { page_size: 1000 } });
 
       const [categoriesRes, firstProductsRes] = await Promise.all([
         categoriesPromise,
