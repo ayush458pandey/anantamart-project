@@ -37,8 +37,8 @@ export const orderService = {
     return response.data;
   },
 
-  createPaymentOrder: async (amount) => {
-    const response = await axiosInstance.post('/orders/payment/create/', { amount });
+  createPaymentOrder: async (payload = {}) => {
+    const response = await axiosInstance.post('/orders/payment/create/', payload);
     return response.data;
   },
 

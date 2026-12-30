@@ -36,9 +36,12 @@ export default function InvoiceGenerator({ orderData, onClose, type = 'invoice' 
   const docPrefix = isEstimate ? 'EST' : 'INV';
 
   // ── Derive data ────────────────────────────────────────────────
-  const invoiceNumber = orderData?.order_number
-    ? `${docPrefix}-${orderData.order_number.replace(/[^0-9]/g, '')}`
-    : `${docPrefix}-${Date.now().toString().slice(-8)}`;
+  // Prefer the server-issued sequential invoice number (GST requires a
+  // consecutive series); fall back to the order number for older orders.
+  const invoiceNumber = orderData?.invoice_number
+    || (orderData?.order_number
+      ? `${docPrefix}-${orderData.order_number.replace(/[^0-9]/g, '')}`
+      : `${docPrefix}-${Date.now().toString().slice(-8)}`);
 
   const invoiceDate = new Date(orderData?.created_at || Date.now())
     .toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -69,6 +72,12 @@ export default function InvoiceGenerator({ orderData, onClose, type = 'invoice' 
   const received = isPaid ? total : 0;
   const balance = total - received;
 
+  // Buyer tax details captured on the order (immutable snapshot).
+  const buyerGstin = orderData?.buyer_gstin || addr.gstin || '';
+  const buyerBusinessName = orderData?.buyer_business_name || '';
+  const placeOfSupply = orderData?.place_of_supply || customerState || '';
+  const isInterState = parseFloat(orderData?.igst || 0) > 0;
+
   const totalQty = items.reduce((s, i) => s + (i.quantity || 0), 0);
 
   // Delivery / Payment labels
@@ -91,10 +100,14 @@ export default function InvoiceGenerator({ orderData, onClose, type = 'invoice' 
     const taxable = discountedTotal / (1 + gstRate / 100);
     const tax = discountedTotal - taxable;
     const key = `${hsn}_${gstRate}`;
-    if (!hsnMap[key]) hsnMap[key] = { hsn, gstRate, taxable: 0, cgst: 0, sgst: 0, total: 0 };
+    if (!hsnMap[key]) hsnMap[key] = { hsn, gstRate, taxable: 0, cgst: 0, sgst: 0, igst: 0, total: 0 };
     hsnMap[key].taxable += taxable;
-    hsnMap[key].cgst += tax / 2;
-    hsnMap[key].sgst += tax / 2;
+    if (isInterState) {
+      hsnMap[key].igst += tax;
+    } else {
+      hsnMap[key].cgst += tax / 2;
+      hsnMap[key].sgst += tax / 2;
+    }
     hsnMap[key].total += tax;
   });
   const hsnRows = Object.values(hsnMap);
@@ -206,11 +219,13 @@ export default function InvoiceGenerator({ orderData, onClose, type = 'invoice' 
               {/* ─── Row 3: Bill To ─── */}
               <div className="border-b-2 border-gray-800 p-3 text-xs leading-relaxed">
                 <p className="font-bold text-sm mb-1">Bill To:</p>
-                <p className="font-bold">{customerName}</p>
+                <p className="font-bold">{buyerBusinessName || customerName}</p>
+                {buyerBusinessName && <p>{customerName}</p>}
                 <p>{customerAddress}</p>
                 {customerPhone && <p>Contact No: {customerPhone}</p>}
                 {customerState && <p>State: {customerState}</p>}
-                {addr.gstin && <p className="font-semibold">GSTIN: {addr.gstin}</p>}
+                {placeOfSupply && <p>Place of Supply: {placeOfSupply}</p>}
+                {buyerGstin && <p className="font-semibold">GSTIN: {buyerGstin}</p>}
               </div>
 
               {/* ─── Row 4: Items Table ─── */}
@@ -347,15 +362,25 @@ export default function InvoiceGenerator({ orderData, onClose, type = 'invoice' 
                       <tr>
                         <th className={thStyle} rowSpan={2}>HSN/SAC</th>
                         <th className={thStyle} rowSpan={2}>Taxable Amount</th>
-                        <th className={thStyle} colSpan={2}>CGST</th>
-                        <th className={thStyle} colSpan={2}>SGST</th>
+                        {isInterState ? (
+                          <th className={thStyle} colSpan={2}>IGST</th>
+                        ) : (
+                          <>
+                            <th className={thStyle} colSpan={2}>CGST</th>
+                            <th className={thStyle} colSpan={2}>SGST</th>
+                          </>
+                        )}
                         <th className={thStyle} rowSpan={2}>Total Tax Amount</th>
                       </tr>
                       <tr>
                         <th className={thStyle}>Rate</th>
                         <th className={thStyle}>Amount</th>
-                        <th className={thStyle}>Rate</th>
-                        <th className={thStyle}>Amount</th>
+                        {!isInterState && (
+                          <>
+                            <th className={thStyle}>Rate</th>
+                            <th className={thStyle}>Amount</th>
+                          </>
+                        )}
                       </tr>
                     </thead>
                     <tbody>
@@ -363,20 +388,38 @@ export default function InvoiceGenerator({ orderData, onClose, type = 'invoice' 
                         <tr key={idx}>
                           <td className={cellC}>{row.hsn || '—'}</td>
                           <td className={cellR}>₹ {row.taxable.toFixed(2)}</td>
-                          <td className={cellC}>{(row.gstRate / 2).toFixed(1)}%</td>
-                          <td className={cellR}>₹ {row.cgst.toFixed(2)}</td>
-                          <td className={cellC}>{(row.gstRate / 2).toFixed(1)}%</td>
-                          <td className={cellR}>₹ {row.sgst.toFixed(2)}</td>
+                          {isInterState ? (
+                            <>
+                              <td className={cellC}>{row.gstRate.toFixed(1)}%</td>
+                              <td className={cellR}>₹ {row.igst.toFixed(2)}</td>
+                            </>
+                          ) : (
+                            <>
+                              <td className={cellC}>{(row.gstRate / 2).toFixed(1)}%</td>
+                              <td className={cellR}>₹ {row.cgst.toFixed(2)}</td>
+                              <td className={cellC}>{(row.gstRate / 2).toFixed(1)}%</td>
+                              <td className={cellR}>₹ {row.sgst.toFixed(2)}</td>
+                            </>
+                          )}
                           <td className={cellR + ' font-semibold'}>₹ {row.total.toFixed(2)}</td>
                         </tr>
                       ))}
                       <tr className="bg-gray-100 font-bold">
                         <td className={cell + ' text-right font-bold'}>Total</td>
                         <td className={cellR + ' font-bold'}>₹ {hsnTotalTaxable.toFixed(2)}</td>
-                        <td className={cellC}></td>
-                        <td className={cellR + ' font-bold'}>₹ {(hsnTotalTax / 2).toFixed(2)}</td>
-                        <td className={cellC}></td>
-                        <td className={cellR + ' font-bold'}>₹ {(hsnTotalTax / 2).toFixed(2)}</td>
+                        {isInterState ? (
+                          <>
+                            <td className={cellC}></td>
+                            <td className={cellR + ' font-bold'}>₹ {hsnTotalTax.toFixed(2)}</td>
+                          </>
+                        ) : (
+                          <>
+                            <td className={cellC}></td>
+                            <td className={cellR + ' font-bold'}>₹ {(hsnTotalTax / 2).toFixed(2)}</td>
+                            <td className={cellC}></td>
+                            <td className={cellR + ' font-bold'}>₹ {(hsnTotalTax / 2).toFixed(2)}</td>
+                          </>
+                        )}
                         <td className={cellR + ' font-bold'}>₹ {hsnTotalTax.toFixed(2)}</td>
                       </tr>
                     </tbody>

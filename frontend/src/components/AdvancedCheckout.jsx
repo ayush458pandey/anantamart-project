@@ -190,6 +190,8 @@ export default function AdvancedCheckout({ cart, onClose }) {
 
   const cgst = totalTaxAmount / 2;
   const sgst = totalTaxAmount / 2;
+  const igst = 0;
+  const isInterState = false;
 
   // 5. Final Total = inclusive subtotal after discount + delivery (tax already in subtotal)
   const total = subtotalAfterDiscount + deliveryCharges;
@@ -198,6 +200,8 @@ export default function AdvancedCheckout({ cart, onClose }) {
   const placeFinalOrder = async (addressObj, paymentStatus, paymentDetails = {}, allowBackorder = false) => {
     try {
       setIsProcessing(true);
+      // Prices are computed server-side from the cart lines; only the
+      // non-price fields are sent.
       const orderPayload = {
         items: cart.items.map(item => ({
           product_id: item.product.id,
@@ -209,14 +213,10 @@ export default function AdvancedCheckout({ cart, onClose }) {
         delivery_option: deliveryOptions.find(d => d.id === selectedDelivery)?.name,
         delivery_address: `${addressObj.name}, ${addressObj.street_address}, ${addressObj.city} - ${addressObj.pincode}`,
         scheduled_date: scheduledDate || null,
-        subtotal: subtotal,
-        discount: discount,
-        cgst: cgst,
-        sgst: sgst,
-        delivery_charges: deliveryCharges,
-        total: total,
-        payment_status: paymentStatus,
         transaction_id: paymentDetails.razorpay_payment_id || null,
+        buyer_state: addressObj.state || '',
+        buyer_gstin: addressObj.gstin || '',
+        buyer_business_name: addressObj.business_name || '',
         allow_backorder: allowBackorder
       };
 
@@ -227,11 +227,19 @@ export default function AdvancedCheckout({ cart, onClose }) {
       // We wait for this to finish so the UI updates correctly
       await cartService.clearCart();
 
-      // 3. Show Success Screen
+      // 3. Show Success Screen — use the server's authoritative totals.
       setCompletedOrder({
         ...createdOrder,
         delivery_address: addressObj,
-        pricing: { subtotal, discount, cgst, sgst, delivery: deliveryCharges, total }
+        pricing: {
+          subtotal: parseFloat(createdOrder.subtotal) || 0,
+          discount: parseFloat(createdOrder.discount) || 0,
+          cgst: parseFloat(createdOrder.cgst) || 0,
+          sgst: parseFloat(createdOrder.sgst) || 0,
+          igst: parseFloat(createdOrder.igst) || 0,
+          delivery: parseFloat(createdOrder.delivery_charges) || 0,
+          total: parseFloat(createdOrder.total) || 0,
+        }
       });
       setOrderPlaced(true);
 
@@ -329,7 +337,10 @@ export default function AdvancedCheckout({ cart, onClose }) {
         return;
       }
 
-      const orderData = await orderService.createPaymentOrder(total);
+      const orderData = await orderService.createPaymentOrder({
+        delivery_option: deliveryOptions.find(d => d.id === selectedDelivery)?.name,
+        buyer_state: addressObj.state || '',
+      });
       if (orderData.error) throw new Error(orderData.error);
 
       const options = {
@@ -706,6 +717,13 @@ export default function AdvancedCheckout({ cart, onClose }) {
                       <span className="font-semibold">₹{sgst.toFixed(2)}</span>
                     </div>
 
+                    {isInterState && (
+                      <div className="flex justify-between">
+                        <span className="text-gray-700">IGST:</span>
+                        <span className="font-semibold">₹{igst.toFixed(2)}</span>
+                      </div>
+                    )}
+
                     <div className="flex justify-between">
                       <span className="text-gray-700">Delivery Charges:</span>
                       <span className={`font-semibold ${deliveryCharges === 0 ? 'text-green-600' : ''}`}>
@@ -919,7 +937,10 @@ export default function AdvancedCheckout({ cart, onClose }) {
                       return;
                     }
 
-                    const orderData = await orderService.createPaymentOrder(total);
+                    const orderData = await orderService.createPaymentOrder({
+                      delivery_option: deliveryOptions.find(d => d.id === selectedDelivery)?.name,
+                      buyer_state: addr.state || '',
+                    });
                     if (orderData.error) throw new Error(orderData.error);
 
                     // Open Razorpay payment

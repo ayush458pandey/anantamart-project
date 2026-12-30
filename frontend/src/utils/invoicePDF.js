@@ -27,9 +27,10 @@ export function generateInvoicePDF(orderData, type = 'invoice') {
   const docPrefix = isEstimate ? 'EST' : 'INV';
 
   // ── Data extraction ──
-  const invoiceNumber = orderData?.order_number
-    ? `${docPrefix}-${orderData.order_number.replace(/[^0-9]/g, '')}`
-    : `${docPrefix}-${Date.now().toString().slice(-8)}`;
+  const invoiceNumber = orderData?.invoice_number
+    || (orderData?.order_number
+      ? `${docPrefix}-${orderData.order_number.replace(/[^0-9]/g, '')}`
+      : `${docPrefix}-${Date.now().toString().slice(-8)}`);
 
   const invoiceDate = new Date(orderData?.created_at || Date.now())
     .toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -48,7 +49,9 @@ export function generateInvoicePDF(orderData, type = 'invoice') {
         .filter(Boolean).join(', ') || addr.address || '';
   const customerPhone = addr.phone_number || '';
   const customerState = addr.state || '';
-  const customerGSTIN = addr.gstin || '';
+  const customerGSTIN = orderData?.buyer_gstin || addr.gstin || '';
+  const buyerBusinessName = orderData?.buyer_business_name || '';
+  const placeOfSupply = orderData?.place_of_supply || customerState || '';
 
   const items = orderData?.items || [];
   const p = orderData?.pricing || {};
@@ -61,7 +64,8 @@ export function generateInvoicePDF(orderData, type = 'invoice') {
   const totalQty = items.reduce((s, i) => s + (i.quantity || 0), 0);
   const deliveryOption = orderData?.delivery_option || '';
 
-  const isIGST = customerState && customerState.toLowerCase() !== 'west bengal' && customerState.toLowerCase() !== 'wb';
+  const isIGST = parseFloat(orderData?.igst || 0) > 0
+    || (customerState && customerState.toLowerCase() !== 'west bengal' && customerState.toLowerCase() !== 'wb');
 
   // HSN breakdown
   const discountRate = subtotal > 0 ? discount / subtotal : 0;
@@ -153,10 +157,12 @@ export function generateInvoicePDF(orderData, type = 'invoice') {
 
   // ── Row 3: Bill To ──
   const billLines = [`Bill To:`];
-  billLines.push(customerName);
+  billLines.push(buyerBusinessName || customerName);
+  if (buyerBusinessName) billLines.push(customerName);
   if (customerAddress) billLines.push(customerAddress);
   if (customerPhone) billLines.push(`Contact No: ${customerPhone}`);
   if (customerState) billLines.push(`State: ${customerState}`);
+  if (placeOfSupply) billLines.push(`Place of Supply: ${placeOfSupply}`);
   if (customerGSTIN) billLines.push(`GSTIN: ${customerGSTIN}`);
   const billH = 5 + billLines.length * 3.5;
   drawRect(M, y, cW, billH, 0.5);
