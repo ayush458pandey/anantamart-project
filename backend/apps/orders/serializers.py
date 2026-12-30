@@ -26,15 +26,17 @@ class OrderItemSerializer(serializers.ModelSerializer):
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
-    
+
     class Meta:
         model = Order
         fields = [
-            'id', 'order_number', 'status', 'status_display',
-            'subtotal', 'discount', 'cgst', 'sgst', 'delivery_charges', 'total',
+            'id', 'order_number', 'invoice_number', 'status', 'status_display',
+            'subtotal', 'discount', 'cgst', 'sgst', 'igst', 'delivery_charges', 'total',
             'delivery_address', 'delivery_option', 'scheduled_date',
             'payment_method', 'payment_status',
+            'buyer_gstin', 'buyer_business_name', 'place_of_supply',
             'tracking_number', 'courier_partner',
             'created_at', 'updated_at', 'confirmed_at', 'packed_at', 'shipped_at', 'delivered_at',
             'items'
         ]
+        read_only_fields = fields

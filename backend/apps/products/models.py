@@ -177,7 +177,17 @@ class Product(models.Model):
                 counter += 1
                 slug = f"{base_slug}-{counter}"
             self.slug = slug
+        self.stock_status = self._derive_stock_status(self.stock)
         super().save(*args, **kwargs)
+
+    @staticmethod
+    def _derive_stock_status(stock):
+        """Keep stock_status in sync with stock so the two cannot drift."""
+        if stock == 0:
+            return 'out-of-stock'
+        if stock <= 5:
+            return 'low-stock'
+        return 'in-stock'
     
     @property
     def discount_percentage(self):
@@ -371,6 +381,10 @@ class ProductVariant(models.Model):
     def __str__(self):
         return f"{self.product.name} — {self.variant_type}: {self.name}"
 
+    def save(self, *args, **kwargs):
+        self.stock_status = Product._derive_stock_status(self.stock)
+        super().save(*args, **kwargs)
+
     # --- Effective values with fallback to the parent product ---
     @property
     def effective_base_price(self):
@@ -403,9 +417,17 @@ class ProductVariant(models.Model):
 
 
 # --- Cache invalidation -----------------------------------------------------
-# The storefront caches /categories/ and /products/ for 5 minutes. Toggling a
-# category (including the admin list checkbox, which skips save_model) must
-# take effect immediately, so drop the cache whenever a category changes.
+# The storefront caches /categories/, /products/, /brands/, /subcategories/ and
+# /tag-groups/ for 5 minutes. Any edit to the catalogue must take effect
+# immediately, so drop the cache whenever one of these models changes.
 @receiver([post_save, post_delete], sender=Category)
-def _clear_catalogue_cache_on_category_change(sender, **kwargs):
+@receiver([post_save, post_delete], sender=Subcategory)
+@receiver([post_save, post_delete], sender=Brand)
+@receiver([post_save, post_delete], sender=Product)
+@receiver([post_save, post_delete], sender=ProductVariant)
+@receiver([post_save, post_delete], sender=ProductImage)
+@receiver([post_save, post_delete], sender=PriceTier)
+@receiver([post_save, post_delete], sender=TagGroup)
+@receiver([post_save, post_delete], sender=ProductTag)
+def _clear_catalogue_cache_on_catalogue_change(sender, **kwargs):
     cache.clear()

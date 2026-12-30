@@ -19,6 +19,7 @@ class Order(models.Model):
         ('netbanking', 'Net Banking'),
         ('lc', 'Letter of Credit'),
         ('advance', 'Advance Payment'),
+        ('qr-scan', 'Scan & Pay (UPI QR)'),
     ]
     
     PAYMENT_STATUS_CHOICES = [
@@ -40,8 +41,32 @@ class Order(models.Model):
     discount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     cgst = models.DecimalField(max_digits=10, decimal_places=2)
     sgst = models.DecimalField(max_digits=10, decimal_places=2)
+    igst = models.DecimalField(
+        max_digits=10, decimal_places=2, default=0,
+        help_text="Integrated GST for inter-state sales (seller is in West Bengal)"
+    )
     delivery_charges = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     total = models.DecimalField(max_digits=10, decimal_places=2)
+
+    # --- Buyer tax snapshot (immutable, captured at order time) ---
+    # The invoice must show the GSTIN and place of supply that applied when the
+    # order was placed, even if the customer later edits their profile.
+    buyer_gstin = models.CharField(
+        max_length=15, blank=True, default='',
+        help_text="Buyer GSTIN at time of purchase"
+    )
+    buyer_business_name = models.CharField(
+        max_length=200, blank=True, default='',
+        help_text="Buyer business name at time of purchase"
+    )
+    place_of_supply = models.CharField(
+        max_length=100, blank=True, default='',
+        help_text="State of supply used to decide CGST+SGST vs IGST"
+    )
+    invoice_number = models.CharField(
+        max_length=50, blank=True, null=True, unique=True,
+        help_text="Sequential tax-invoice number, separate from order_number"
+    )
     
     # Delivery
     delivery_address = models.TextField()
@@ -77,9 +102,50 @@ class Order(models.Model):
     def __str__(self):
         return f"Order {self.order_number}"
 
+
+class InvoiceSequence(models.Model):
+    """Per-financial-year counter for the consecutive tax-invoice series.
+
+    GST requires invoices to be numbered in a consecutive series, so the
+    invoice number cannot be derived from the (random) order number.
+    """
+
+    financial_year = models.CharField(max_length=10, unique=True)
+    last_number = models.PositiveIntegerField(default=0)
+
+    def __str__(self):
+        return f"{self.financial_year}: {self.last_number}"
+
+
+class PaymentVerification(models.Model):
+    """A Razorpay payment whose signature the server has verified.
+
+    The storefront pays first and creates the order afterwards, so the order
+    does not exist yet when the signature is checked. Recording the verified
+    payment here lets ``create_order`` mark the order Paid only when a real,
+    server-verified payment id is presented — instead of trusting the
+    ``payment_status`` field in the request body.
+    """
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='payment_verifications')
+    razorpay_order_id = models.CharField(max_length=100, db_index=True)
+    razorpay_payment_id = models.CharField(max_length=100, unique=True)
+    amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    verified_at = models.DateTimeField(auto_now_add=True)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-verified_at']
+
+    def __str__(self):
+        return f"{self.razorpay_payment_id} ({self.user_id})"
+
+
 class OrderItem(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='items')
-    product = models.ForeignKey(Product, on_delete=models.CASCADE)
+    # SET_NULL, not CASCADE: deleting a product must not erase historical order
+    # lines. The snapshot columns below keep the invoice intact.
+    product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True)
     variant = models.CharField(max_length=100, blank=True, null=True, help_text="Selected variant label, e.g. 'Size: 10\"'")
     variant_ref = models.ForeignKey(
         'products.ProductVariant', on_delete=models.SET_NULL,
@@ -125,6 +191,7 @@ class OrderItem(models.Model):
         return None
 
     def __str__(self):
+        name = self.product_name or (self.product.name if self.product else 'Product')
         if self.variant:
-            return f"{self.quantity}x {self.product.name} ({self.variant})"
-        return f"{self.quantity}x {self.product.name}"
+            return f"{self.quantity}x {name} ({self.variant})"
+        return f"{self.quantity}x {name}"

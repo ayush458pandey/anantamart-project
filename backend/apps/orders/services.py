@@ -8,53 +8,97 @@ from decimal import Decimal
 
 import razorpay
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
 
 from apps.cart.models import Cart
 from apps.products.models import Product, ProductVariant
-from .models import Order, OrderItem
+from . import pricing
+from .models import InvoiceSequence, Order, OrderItem, PaymentVerification
 from .utils import send_order_confirmation_email
 
 
 class OrderService:
     """Service layer for order operations."""
-    
+
+    # Statuses a customer may still cancel. Once shipped the goods are with
+    # the courier, so cancellation has to go through support instead.
+    CANCELLABLE_STATUSES = ('pending', 'confirmed', 'packed')
+
+    # Payment methods that are settled by the gateway (Razorpay) rather than
+    # by a manual UTR reference the customer types in.
+    GATEWAY_PAYMENT_METHODS = ('upi', 'card', 'netbanking')
+
     @staticmethod
     def generate_order_number() -> str:
         """Generate a unique order number."""
         return 'ORD' + ''.join(random.choices(string.digits, k=8))
-    
+
     @staticmethod
     def generate_tracking_number() -> str:
         """Generate a tracking number."""
         return 'TRK' + ''.join(random.choices(string.digits, k=10))
-    
+
+    @classmethod
+    def _unique_order_number(cls) -> str:
+        """Generate an order number that is not already taken.
+
+        The random 8-digit space is large but not collision-free; retrying
+        avoids a 500 from the unique constraint.
+        """
+        for _ in range(10):
+            candidate = cls.generate_order_number()
+            if not Order.objects.filter(order_number=candidate).exists():
+                return candidate
+        return 'ORD' + timezone.now().strftime('%Y%m%d%H%M%S%f')
+
+    @staticmethod
+    def _financial_year(now=None) -> str:
+        now = now or timezone.now()
+        start = now.year if now.month >= 4 else now.year - 1
+        return f"{start}-{str(start + 1)[-2:]}"
+
+    @classmethod
+    def _next_invoice_number(cls) -> str:
+        """Allocate the next consecutive invoice number for this financial year.
+
+        Must be called inside a transaction; the row lock serialises concurrent
+        checkouts so two orders never share a number.
+        """
+        fy = cls._financial_year()
+        sequence, _ = InvoiceSequence.objects.select_for_update().get_or_create(
+            financial_year=fy
+        )
+        sequence.last_number += 1
+        sequence.save(update_fields=['last_number'])
+        return f"AM/{fy}/{sequence.last_number:05d}"
+
     @classmethod
     def create_order(cls, user, items_data, order_data, allow_backorder=False, idempotency_key=None):
         """
         Create a new order with atomic transaction.
-        
+
         Args:
             user: The user placing the order
             items_data: List of dicts with product_id, quantity, variant
-            order_data: Dict with subtotal, discount, cgst, sgst, delivery_charges, total,
-                       delivery_address, delivery_option, scheduled_date, payment_method,
-                       payment_status, transaction_id
+            order_data: Dict with delivery_address, delivery_option,
+                       scheduled_date, payment_method, transaction_id and
+                       optionally buyer_state / buyer_gstin / buyer_business_name.
+                       Prices are always computed server-side.
             allow_backorder: Whether to allow orders with insufficient stock
             idempotency_key: Optional client-generated key to prevent duplicate orders
-            
+
         Returns:
             Order instance
-            
+
         Raises:
             ValueError: If validation fails
             Product.DoesNotExist: If product not found
         """
         if not items_data:
             raise ValueError('No items provided')
-        
+
         # Idempotency check: return existing order if key already used
         if idempotency_key:
             existing = Order.objects.filter(
@@ -62,10 +106,10 @@ class OrderService:
             ).first()
             if existing:
                 return existing
-        
+
         product_ids = [item['product_id'] for item in items_data]
         variant_ids = [item['variant_id'] for item in items_data if item.get('variant_id')]
-        
+
         with transaction.atomic():
             # Lock product rows for stock validation. Inactive products are
             # excluded here as well as in the cart: a draft must never be
@@ -79,7 +123,7 @@ class OrderService:
             variants = {
                 v.id: v for v in ProductVariant.objects.select_for_update().filter(id__in=variant_ids)
             }
-            
+
             # Validate all products exist and are published
             inactive_ids = []
             for item_data in items_data:
@@ -94,7 +138,7 @@ class OrderService:
                     'These products are not available for purchase: '
                     + ', '.join(str(pid) for pid in inactive_ids)
                 )
-            
+
             # Resolve the exact variant for each line (explicit id, else label match)
             resolved_variants = {}
             for item_data in items_data:
@@ -108,7 +152,7 @@ class OrderService:
                     name = label.split(':', 1)[1].strip() if ':' in label else label.strip()
                     variant_obj = product.variants.filter(name__iexact=name, is_active=True).first()
                 resolved_variants[item_data['product_id']] = variant_obj
-            
+
             # Validate stock (variant stock when a variant is selected, else product stock)
             if not allow_backorder:
                 out_of_stock = []
@@ -127,29 +171,71 @@ class OrderService:
                         )
                 if out_of_stock:
                     raise ValueError(f'Insufficient stock for: {", ".join(out_of_stock)}')
-            
-            # Create order
+
+            # --- Server-side pricing -------------------------------------
+            # Never trust subtotal / discount / tax / total from the client.
+            lines = []
+            for item_data in items_data:
+                product = products[item_data['product_id']]
+                variant_obj = resolved_variants.get(item_data['product_id'])
+                unit_price = variant_obj.effective_base_price if variant_obj else product.base_price
+                lines.append({
+                    'unit_price': unit_price,
+                    'quantity': item_data['quantity'],
+                    'tax_rate': product.tax_rate,
+                })
+
+            buyer_state = order_data.get('buyer_state') or ''
+            totals = pricing.compute_totals(
+                lines,
+                delivery_option=order_data.get('delivery_option'),
+                buyer_state=buyer_state,
+            )
+
+            payment_method = order_data.get('payment_method') or 'advance'
+            payment_status, transaction_id = cls._resolve_payment(
+                user=user,
+                payment_method=payment_method,
+                transaction_id=order_data.get('transaction_id'),
+            )
+
             order = Order.objects.create(
                 user=user,
-                order_number=cls.generate_order_number(),
+                order_number=cls._unique_order_number(),
+                invoice_number=cls._next_invoice_number(),
                 tracking_number=cls.generate_tracking_number(),
                 courier_partner='BlueDart Express',
                 idempotency_key=idempotency_key,
-                **order_data
+                subtotal=totals['subtotal'],
+                discount=totals['discount'],
+                cgst=totals['cgst'],
+                sgst=totals['sgst'],
+                igst=totals['igst'],
+                delivery_charges=totals['delivery_charges'],
+                total=totals['total'],
+                delivery_address=order_data.get('delivery_address') or '',
+                delivery_option=totals['delivery_option'],
+                scheduled_date=order_data.get('scheduled_date'),
+                payment_method=payment_method,
+                payment_status=payment_status,
+                transaction_id=transaction_id,
+                buyer_gstin=order_data.get('buyer_gstin') or '',
+                buyer_business_name=order_data.get('buyer_business_name') or '',
+                place_of_supply=totals['place_of_supply'],
             )
-            
+
             # Create order items and decrement stock
             for item_data in items_data:
                 product = products[item_data['product_id']]
                 qty = item_data['quantity']
                 variant_obj = resolved_variants.get(item_data['product_id'])
-                
+
                 # Price by variant when selected, otherwise by product.
                 unit_price = variant_obj.effective_base_price if variant_obj else product.base_price
                 variant_label = item_data.get('variant')
                 if variant_obj:
                     variant_label = f"{variant_obj.variant_type}: {variant_obj.name}"
-                
+
                 OrderItem.objects.create(
                     order=order,
                     product=product,
@@ -165,7 +251,7 @@ class OrderService:
                     tax_rate=product.tax_rate,
                     unit=product.unit,
                 )
-                
+
                 # Decrement variant stock when applicable, else product stock.
                 if variant_obj:
                     if variant_obj.stock >= qty:
@@ -178,14 +264,34 @@ class OrderService:
                     Product.objects.filter(id=product.id).update(stock=F('stock') - qty)
                     product.refresh_from_db()
                     cls._update_stock_status(product)
-            
+
             # Clear user's cart
             cls._clear_user_cart(user)
-        
+
         # Send confirmation email (outside transaction)
         send_order_confirmation_email(order)
-        
+
         return order
+
+    @classmethod
+    def _resolve_payment(cls, user, payment_method, transaction_id):
+        """Decide the payment status from server-verified facts only.
+
+        Gateway payments are only marked Paid when the payment id matches a
+        signature the server verified earlier. Manual methods (advance / QR /
+        credit terms) stay Pending until an admin confirms the money arrived.
+        """
+        if payment_method in cls.GATEWAY_PAYMENT_METHODS and transaction_id:
+            verification = PaymentVerification.objects.filter(
+                user=user,
+                razorpay_payment_id=transaction_id,
+                consumed_at__isnull=True,
+            ).first()
+            if verification:
+                verification.consumed_at = timezone.now()
+                verification.save(update_fields=['consumed_at'])
+                return 'Paid', transaction_id
+        return 'Pending', transaction_id
     
     @staticmethod
     def _update_variant_stock_status(variant):
@@ -221,9 +327,13 @@ class OrderService:
     @classmethod
     def update_order_status(cls, order, new_status):
         """Update order status with timestamp tracking."""
+        valid_statuses = {choice[0] for choice in Order.STATUS_CHOICES}
+        if new_status not in valid_statuses:
+            raise ValueError(f'Invalid order status: {new_status}')
+
         order.status = new_status
         now = timezone.now()
-        
+
         if new_status == 'confirmed' and not order.confirmed_at:
             order.confirmed_at = now
         elif new_status == 'packed' and not order.packed_at:
@@ -232,13 +342,9 @@ class OrderService:
             order.shipped_at = now
         elif new_status == 'delivered' and not order.delivered_at:
             order.delivered_at = now
-        
+
         order.save()
         return order
-
-    # Statuses a customer may still cancel. Once shipped the goods are with
-    # the courier, so cancellation has to go through support instead.
-    CANCELLABLE_STATUSES = ('pending', 'confirmed', 'packed')
 
     @classmethod
     def cancel_order(cls, order):
@@ -266,7 +372,7 @@ class OrderService:
                     )
                     variant = ProductVariant.objects.get(id=item.variant_ref_id)
                     cls._update_variant_stock_status(variant)
-                else:
+                elif item.product_id:
                     Product.objects.filter(id=item.product_id).update(
                         stock=F('stock') + item.quantity
                     )
@@ -295,54 +401,66 @@ class PaymentService:
     def create_razorpay_order(cls, amount):
         """
         Create a Razorpay order.
-        
+
         Args:
             amount: Amount in rupees (will be converted to paise)
-            
+
         Returns:
             Dict with order_id, amount, currency, key_id
         """
         client = cls._get_razorpay_client()
-        
+
         razorpay_order = client.order.create({
             'amount': int(float(amount) * 100),  # Convert to paise
             'currency': 'INR',
             'payment_capture': 1
         })
-        
+
         return {
             'order_id': razorpay_order['id'],
             'amount': razorpay_order['amount'],
             'currency': razorpay_order['currency'],
             'key_id': settings.RAZORPAY_KEY_ID
         }
-    
+
     @classmethod
-    def verify_razorpay_payment(cls, razorpay_order_id, razorpay_payment_id, razorpay_signature):
+    def verify_razorpay_payment(cls, razorpay_order_id, razorpay_payment_id, razorpay_signature, user=None):
         """
-        Verify Razorpay payment signature.
-        
+        Verify Razorpay payment signature and record the verified payment.
+
         Args:
             razorpay_order_id: Razorpay order ID
             razorpay_payment_id: Razorpay payment ID
             razorpay_signature: Razorpay signature
-            
+            user: The authenticated user who made the payment
+
         Returns:
             Dict with status, message, payment_id
-            
+
         Raises:
             razorpay.errors.SignatureVerificationError: If signature invalid
         """
         client = cls._get_razorpay_client()
-        
+
         params_dict = {
             'razorpay_order_id': razorpay_order_id,
             'razorpay_payment_id': razorpay_payment_id,
             'razorpay_signature': razorpay_signature
         }
-        
+
         client.utility.verify_payment_signature(params_dict)
-        
+
+        # Record the verified payment so create_order can mark the order Paid
+        # without trusting the client's payment_status field.
+        if user is not None:
+            PaymentVerification.objects.get_or_create(
+                razorpay_payment_id=razorpay_payment_id,
+                defaults={
+                    'user': user,
+                    'razorpay_order_id': razorpay_order_id,
+                },
+            )
+
         return {
             'status': 'success',
             'message': 'Payment verified successfully',

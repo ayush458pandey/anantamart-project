@@ -97,10 +97,17 @@ def add_to_cart(request):
         elif not variant:
             variant = ''
 
-        # Stock guard against the exact variant when we have one.
-        if variant_obj and variant_obj.stock < quantity:
+        # Stock guard against the exact variant when we have one, otherwise
+        # against the product itself.
+        if variant_obj:
+            if variant_obj.stock < quantity:
+                return Response(
+                    {'error': f'Only {variant_obj.stock} in stock for {variant_obj.name}'},
+                    status=400
+                )
+        elif product.stock < quantity:
             return Response(
-                {'error': f'Only {variant_obj.stock} in stock for {variant_obj.name}'},
+                {'error': f'Only {product.stock} in stock for {product.name}'},
                 status=400
             )
         
@@ -152,6 +159,18 @@ def update_cart_item(request, item_id):
     if quantity <= 0:
         cart_item.delete()
     else:
+        # Refuse to raise a line above what is actually in stock.
+        available = (
+            cart_item.variant_ref.stock
+            if cart_item.variant_ref_id
+            else cart_item.product.stock
+        )
+        if quantity > available:
+            label = cart_item.variant_ref.name if cart_item.variant_ref_id else cart_item.product.name
+            return Response(
+                {'error': f'Only {available} in stock for {label}'},
+                status=400
+            )
         cart_item.quantity = quantity
         cart_item.save()
     

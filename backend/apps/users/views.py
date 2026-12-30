@@ -3,6 +3,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
@@ -65,6 +66,9 @@ def clear_refresh_cookie(response):
 
 class CookieTokenObtainPairView(TokenObtainPairView):
     """Login: return the access token in the body, the refresh token in a cookie."""
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'login'
 
     def post(self, request, *args, **kwargs):
         response = super().post(request, *args, **kwargs)
@@ -137,7 +141,9 @@ class AddressViewSet(viewsets.ModelViewSet):
 # Register View
 class RegisterView(APIView):
     permission_classes = [AllowAny]
-    
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'register'
+
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         if serializer.is_valid():

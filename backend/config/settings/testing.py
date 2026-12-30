@@ -62,6 +62,8 @@ REST_FRAMEWORK = {
     # would raise ImproperlyConfigured under test settings.
     'DEFAULT_THROTTLE_RATES': {
         'ai_token': '1000/minute',
+        'login': '1000/minute',
+        'register': '1000/minute',
     },
 }
 

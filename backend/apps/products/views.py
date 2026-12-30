@@ -171,6 +171,54 @@ class ProductViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(product)
         return Response(serializer.data)
 
+    @action(detail=False, methods=['get'])
+    def search(self, request):
+        """Server-side product search. Usage: /api/products/search/?q=eraser
+
+        Returns a lightweight payload (id, name, slug, sku, image, price,
+        category) so the storefront search box does not have to download the
+        whole catalogue to filter it client-side.
+        """
+        query = (request.query_params.get('q') or '').strip()
+        if not query:
+            return Response({'results': [], 'count': 0})
+
+        queryset = self.get_queryset().filter(
+            Q(name__icontains=query)
+            | Q(sku__icontains=query)
+            | Q(description__icontains=query)
+            | Q(brand__icontains=query)
+            | Q(brand_ref__name__icontains=query)
+            | Q(category__name__icontains=query)
+            | Q(subcategory__name__icontains=query)
+        ).distinct()
+
+        limit = min(int(request.query_params.get('limit', 20) or 20), 50)
+        results = []
+        for product in queryset[:limit]:
+            image_url = None
+            if product.image:
+                image_url = request.build_absolute_uri(product.image.url)
+            else:
+                gallery = list(product.images.all())
+                primary = next((img for img in gallery if img.is_primary), None)
+                chosen = primary or (gallery[0] if gallery else None)
+                if chosen and chosen.image:
+                    image_url = request.build_absolute_uri(chosen.image.url)
+            results.append({
+                'id': product.id,
+                'name': product.name,
+                'slug': product.slug,
+                'sku': product.sku,
+                'image_url': image_url,
+                'base_price': str(product.base_price),
+                'mrp': str(product.mrp) if product.mrp is not None else None,
+                'unit': product.unit,
+                'category_name': product.category.name if product.category else '',
+                'brand_name': product.brand_ref.name if product.brand_ref else product.brand,
+            })
+        return Response({'results': results, 'count': len(results)})
+
     # --- Image management for LIVE products ---------------------------------
     # The draft endpoints only accept pending drafts, so there was no way to
     # attach an image to a product that is already published. These three
