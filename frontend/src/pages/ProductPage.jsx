@@ -63,8 +63,68 @@ export default function ProductPage() {
 
   if (loading) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600"></div>
+      <div className="bg-gray-50 min-h-screen">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 animate-pulse" aria-busy="true" aria-label="Loading product">
+          {/* Breadcrumb skeleton */}
+          <div className="flex items-center gap-2 mb-4">
+            <div className="h-4 w-16 bg-gray-200 rounded" />
+            <div className="h-4 w-4 bg-gray-200 rounded" />
+            <div className="h-4 w-28 bg-gray-200 rounded" />
+            <div className="h-4 w-4 bg-gray-200 rounded" />
+            <div className="h-4 w-40 bg-gray-200 rounded" />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 lg:gap-8">
+            {/* Gallery skeleton */}
+            <div className="lg:sticky lg:top-24 lg:self-start">
+              <div className="flex flex-col-reverse sm:flex-row gap-3">
+                <div className="hidden sm:flex sm:flex-col gap-2">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div key={i} className="w-16 h-16 rounded-xl bg-gray-200 flex-shrink-0" />
+                  ))}
+                </div>
+                <div className="flex-1 aspect-square rounded-2xl bg-gray-200" />
+              </div>
+            </div>
+
+            {/* Info cards skeleton */}
+            <div className="space-y-4">
+              <div className="bg-white border border-gray-200 rounded-2xl p-5">
+                <div className="h-4 w-24 bg-gray-200 rounded mb-2" />
+                <div className="h-7 w-3/4 bg-gray-200 rounded mb-2" />
+                <div className="h-4 w-2/5 bg-gray-200 rounded mb-5" />
+                <div className="flex gap-3 mb-6">
+                  <div className="h-10 w-28 rounded-lg bg-gray-200" />
+                  <div className="h-6 w-20 bg-gray-200 rounded self-center" />
+                </div>
+                <div className="grid grid-cols-3 gap-3 pt-5 border-t border-gray-100">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="flex flex-col items-center gap-2">
+                      <div className="w-10 h-10 rounded-full bg-gray-200" />
+                      <div className="h-3 w-16 bg-gray-200 rounded" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-4">
+                <div className="h-4 w-24 bg-gray-200 rounded" />
+                <div className="h-12 w-40 bg-gray-200 rounded-xl" />
+                <div className="h-12 w-full bg-gray-200 rounded-xl" />
+              </div>
+
+              <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3">
+                <div className="h-5 w-28 bg-gray-200 rounded mb-2" />
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="flex justify-between py-2 border-b border-gray-100 last:border-0">
+                    <div className="h-4 w-24 bg-gray-200 rounded" />
+                    <div className="h-4 w-32 bg-gray-200 rounded" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
