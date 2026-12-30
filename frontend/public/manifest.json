@@ -1,0 +1,17 @@
+{
+  "name": "Ananta Mart - B2B Wholesale Platform",
+  "short_name": "Ananta Mart",
+  "description": "One-stop B2B wholesale platform to buy all kinds of products at competitive prices.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#059669",
+  "icons": [
+    {
+      "src": "/anantamart-logo.png",
+      "sizes": "320x140",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

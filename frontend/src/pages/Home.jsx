@@ -10,6 +10,7 @@ import {
 
 import { useProducts } from '../hooks/useProducts';
 import { useCart } from '../context/useCart';
+import { useRecentlyViewed } from '../context/useRecentlyViewed';
 
 import ProductCard from '../components/ProductCard';
 
@@ -114,6 +115,8 @@ export default function Home() {
     const [selectedBrands, setSelectedBrands] = useState([]);
     const [selectedFilterSubcategories, setSelectedFilterSubcategories] = useState([]);
     const [selectedTags, setSelectedTags] = useState([]);
+    const [priceRange, setPriceRange] = useState({ min: '', max: '' });
+    const [sortBy, setSortBy] = useState('default');
     const [loadingFilters, setLoadingFilters] = useState(false);
     const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
     // Server-fetched matches when a global tag/business filter is active before
@@ -127,6 +130,7 @@ export default function Home() {
 
     const { products, categories, loading, loadingMore, allLoaded, error } = useProducts();
     const { cart, addToCart, removeFromCart, updateQuantity } = useCart();
+    const { recentlyViewed } = useRecentlyViewed();
     const activeFilterSubcategories = useMemo(() => (
         selectedSubcategory ? [selectedSubcategory] : selectedFilterSubcategories
     ), [selectedSubcategory, selectedFilterSubcategories]);
@@ -442,6 +446,7 @@ export default function Home() {
         setSelectedSubcategory(null);
         setSelectedFilterSubcategories([]);
         setSelectedTags([]);
+        setPriceRange({ min: '', max: '' });
         setShowSubcategoryView(false);
     };
 
@@ -537,18 +542,51 @@ export default function Home() {
                 // filter inactive rather than briefly applying the wrong AND logic.
             }
 
-            return matchesSearch && matchesCategory && matchesSubcategory && matchesBrand && matchesTags;
+            const matchesPrice = (() => {
+                const min = parseFloat(priceRange?.min);
+                const max = parseFloat(priceRange?.max);
+                const price = parseFloat(product.base_price);
+                if (isNaN(price)) return true;
+                if (!isNaN(min) && price < min) return false;
+                if (!isNaN(max) && price > max) return false;
+                return true;
+            })();
+
+            return matchesSearch && matchesCategory && matchesSubcategory && matchesBrand && matchesTags && matchesPrice;
         });
-    }, [products, searchQuery, selectedCategory, activeFilterSubcategories, selectedBrands, selectedTags, filterOptions]);
+    }, [products, searchQuery, selectedCategory, activeFilterSubcategories, selectedBrands, selectedTags, filterOptions, priceRange]);
 
     // While the full catalogue is still streaming in, prefer instant server-filtered
     // results whenever client-side filtering would otherwise operate on a partial list.
     const displayedProducts = useMemo(() => {
+        let list;
         if (!allLoaded && serverFilteredProducts !== null && serverFilteredProducts.length >= filteredProducts.length) {
-            return serverFilteredProducts;
+            list = serverFilteredProducts;
+        } else {
+            list = filteredProducts;
         }
-        return filteredProducts;
-    }, [allLoaded, serverFilteredProducts, filteredProducts]);
+
+        if (sortBy === 'default') return list;
+
+        const sorted = [...list];
+        switch (sortBy) {
+            case 'price-asc':
+                sorted.sort((a, b) => parseFloat(a.base_price) - parseFloat(b.base_price));
+                break;
+            case 'price-desc':
+                sorted.sort((a, b) => parseFloat(b.base_price) - parseFloat(a.base_price));
+                break;
+            case 'name-asc':
+                sorted.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+                break;
+            case 'newest':
+                sorted.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+                break;
+            default:
+                break;
+        }
+        return sorted;
+    }, [allLoaded, serverFilteredProducts, filteredProducts, sortBy]);
 
     // Products in the current subcategory scope that carry no tags. Drives the
     // "Others" tile in the tag rail.
@@ -964,6 +1002,8 @@ export default function Home() {
                     selectedBrands={selectedBrands}
                     selectedSubcategories={activeFilterSubcategories}
                     selectedTags={selectedTags}
+                    priceRange={priceRange}
+                    onPriceChange={setPriceRange}
                     onBrandChange={handleBrandFilterChange}
                     onSubcategoryChange={handleSubcategoryFilterChange}
                     onTagChange={handleTagFilterChange}
@@ -987,6 +1027,8 @@ export default function Home() {
                                 selectedBrands={selectedBrands}
                                 selectedSubcategories={activeFilterSubcategories}
                                 selectedTags={selectedTags}
+                                priceRange={priceRange}
+                                onPriceChange={setPriceRange}
                                 onBrandChange={handleBrandFilterChange}
                                 onSubcategoryChange={handleSubcategoryFilterChange}
                                 onTagChange={handleTagFilterChange}
@@ -1024,6 +1066,31 @@ export default function Home() {
                     {selectedCategory === 'all' && !searchQuery && selectedTags.length === 0 ? (
                         <div className="space-y-8 pb-10">
                             
+                            {/* Recently Viewed */}
+                            {recentlyViewed.length > 0 && (
+                                <div className="pb-4 border-b border-gray-100">
+                                    <div className="flex items-center justify-between mb-4 px-1">
+                                        <h2 className="text-base sm:text-lg font-bold text-gray-800">
+                                            Recently Viewed
+                                        </h2>
+                                    </div>
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3">
+                                        {recentlyViewed.slice(0, 6).map((item) => (
+                                            <ProductCard
+                                                key={item.id}
+                                                product={item}
+                                                cart={cart}
+                                                removeFromCart={removeFromCart}
+                                                updateQuantity={updateQuantity}
+                                                onAddToCart={addToCart}
+                                                onViewDetails={() => selectProduct(item)}
+                                                onNavigateToCategory={navigateToCategory}
+                                            />
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Shop by Business Section */}
                             {!loadingBusinessTags && businessTags && businessTags.length > 0 && (
                                 <div className="pb-4 border-b border-gray-100">
@@ -1194,10 +1261,18 @@ export default function Home() {
                                                 </span>
                                             )}
                                         </button>
-                                        <button className="flex items-center gap-1 border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-700 whitespace-nowrap bg-white shadow-sm">
-                                            <span className="w-3.5 h-3.5 flex items-center justify-center">↑↓</span>
-                                            Sort
-                                        </button>
+                                        <select
+                                            value={sortBy}
+                                            onChange={(e) => setSortBy(e.target.value)}
+                                            aria-label="Sort products"
+                                            className="border border-gray-300 rounded-lg px-2 py-1.5 text-xs font-medium text-gray-700 bg-white shadow-sm"
+                                        >
+                                            <option value="default">Sort: Default</option>
+                                            <option value="price-asc">Price: Low to High</option>
+                                            <option value="price-desc">Price: High to Low</option>
+                                            <option value="name-asc">Name: A to Z</option>
+                                            <option value="newest">Newest First</option>
+                                        </select>
                                         
                                         {/* Horizontal Filter Pills */}
                                         {filterOptions?.tag_groups?.map(group => (
@@ -1233,25 +1308,47 @@ export default function Home() {
                                         filterOptions={filterOptions}
                                         selectedBrands={selectedBrands}
                                         selectedSubcategories={activeFilterSubcategories}
+                                        selectedTags={selectedTags}
+                                        priceRange={priceRange}
+                                        onPriceChange={setPriceRange}
                                         onBrandChange={handleBrandFilterChange}
                                         onSubcategoryChange={handleSubcategoryFilterChange}
+                                        onTagChange={handleTagFilterChange}
                                         onClearAll={clearAllFilters}
                                         isLoading={loadingFilters}
                                     />
                                 </div>
 
                                 <div className="flex-1 min-w-0">
-                                    {selectedTags.length > 0 && selectedCategory === 'all' && (
-                                        <div className="flex items-center gap-2 mb-4 px-2 sm:px-0">
-                                            <span className="text-sm font-medium text-gray-700">Viewing filtered products</span>
-                                            <button 
-                                                onClick={() => setSelectedTags([])}
-                                                className="text-xs bg-emerald-100 text-emerald-700 px-3 py-1.5 rounded-full hover:bg-emerald-200 transition-colors"
-                                            >
-                                                Clear Filter ✕
-                                            </button>
-                                        </div>
-                                    )}
+                                    <div className="flex items-center justify-between gap-2 mb-3 px-2 sm:px-0">
+                                        {selectedTags.length > 0 && selectedCategory === 'all' ? (
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-sm font-medium text-gray-700">Viewing filtered products</span>
+                                                <button
+                                                    onClick={() => setSelectedTags([])}
+                                                    className="text-xs bg-emerald-100 text-emerald-700 px-3 py-1.5 rounded-full hover:bg-emerald-200 transition-colors"
+                                                >
+                                                    Clear Filter ✕
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <span className="text-xs text-gray-500">
+                                                {displayedProducts.length} product{displayedProducts.length === 1 ? '' : 's'}
+                                            </span>
+                                        )}
+                                        <select
+                                            value={sortBy}
+                                            onChange={(e) => setSortBy(e.target.value)}
+                                            aria-label="Sort products"
+                                            className="border border-gray-300 rounded-lg px-2 py-1.5 text-xs font-medium text-gray-700 bg-white shadow-sm"
+                                        >
+                                            <option value="default">Sort: Default</option>
+                                            <option value="price-asc">Price: Low to High</option>
+                                            <option value="price-desc">Price: High to Low</option>
+                                            <option value="name-asc">Name: A to Z</option>
+                                            <option value="newest">Newest First</option>
+                                        </select>
+                                    </div>
                                     <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3 md:gap-4 pb-4">
                                         {displayedProducts.map((product, index) => (
                                             <ProductCard

@@ -71,6 +71,7 @@ const AllBrands = ({ brands, onBrandClick, onBack }) => {
                                         src={brand.logo_url || brand.logo || "/api/placeholder/100/100"}
                                         alt={brand.name}
                                         className="w-full h-full object-contain filter group-hover:brightness-105"
+                                        loading="lazy"
                                     />
                                 </div>
                                 <span className="mt-2 text-xs font-medium text-gray-700 text-center line-clamp-1 group-hover:text-emerald-700">

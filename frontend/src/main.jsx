@@ -8,6 +8,9 @@ import { CartProvider } from './context/CartContext';
 // Import ComparisonProvider here (It's easier to find from the root folder)
 import { ComparisonProvider } from './context/ComparisonContext';
 import { ToastProvider } from './context/ToastContext';
+import { WishlistProvider } from './context/WishlistContext';
+import { RecentlyViewedProvider } from './context/RecentlyViewedContext';
+import ErrorBoundary from './components/ErrorBoundary';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 
@@ -38,17 +41,23 @@ window.addEventListener('load', () => {
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
-      <AuthProvider>
-        <CartProvider>
-          <ComparisonProvider>
+      <ErrorBoundary>
+        <AuthProvider>
+          <CartProvider>
             <ToastProvider>
-              <App />
-              <Analytics />
-              <SpeedInsights />
+              <ComparisonProvider>
+                <WishlistProvider>
+                  <RecentlyViewedProvider>
+                    <App />
+                    <Analytics />
+                    <SpeedInsights />
+                  </RecentlyViewedProvider>
+                </WishlistProvider>
+              </ComparisonProvider>
             </ToastProvider>
-          </ComparisonProvider>
-        </CartProvider>
-      </AuthProvider>
+          </CartProvider>
+        </AuthProvider>
+      </ErrorBoundary>
     </BrowserRouter>
   </StrictMode>,
 )

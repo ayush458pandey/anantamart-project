@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { X, Download, Printer, Loader } from 'lucide-react';
 import { generateInvoicePDF } from '../utils/invoicePDF';
+import { useToast } from '../context/useToast';
 
 // ── Number to Words (Indian system) ────────────────────────────────
 function numberToWords(num) {
@@ -26,6 +27,7 @@ const thStyle = 'border border-gray-400 px-2 py-2 text-xs font-bold bg-gray-100 
 
 // ── Main Component ─────────────────────────────────────────────────
 export default function InvoiceGenerator({ orderData, onClose, type = 'invoice' }) {
+  const toast = useToast();
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const invoiceRef = useRef(null);
 
@@ -106,7 +108,7 @@ export default function InvoiceGenerator({ orderData, onClose, type = 'invoice' 
       generateInvoicePDF(orderData, type);
     } catch (err) {
       console.error('PDF generation failed:', err);
-      alert('Failed to generate PDF. Please try printing instead.');
+      toast.error('Failed to generate PDF. Please try printing instead.');
     } finally {
       setIsGeneratingPDF(false);
     }

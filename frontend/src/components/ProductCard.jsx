@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
-import { Package, Plus, Minus, GitCompare, ChevronDown, ChevronUp } from 'lucide-react';
+import { Package, Plus, Minus, GitCompare, ChevronDown, ChevronUp, Heart } from 'lucide-react';
 import { useComparison } from '../context/useComparison';
+import { useWishlist } from '../context/useWishlist';
 import { formatCaseSize, formatMoq } from '../utils/formatters';
 import { getImageSrcSet, getOptimizedImageUrl } from '../utils/imageUtils';
 
@@ -42,6 +43,9 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
 
     const { addToCompare, removeFromCompare, compareList } = useComparison();
     const isInCompareList = compareList.some(p => p.id === product.id);
+
+    const { isWishlisted, toggleWishlist } = useWishlist();
+    const wishlisted = isWishlisted(product.id);
 
     const handleCompareToggle = () => {
         if (isInCompareList) {
@@ -168,6 +172,21 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
                         }`}
                 >
                     <GitCompare className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isInCompareList ? 'text-emerald-600' : 'text-gray-600'}`} />
+                </button>
+
+                <button
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        toggleWishlist(product);
+                    }}
+                    aria-label={wishlisted ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
+                    aria-pressed={wishlisted}
+                    className={`absolute top-1.5 right-1.5 sm:top-2 sm:right-2 p-1.5 sm:p-2 rounded-full shadow-md hover:bg-gray-50 active:scale-95 transition-all z-10 touch-manipulation min-w-[36px] min-h-[36px] flex items-center justify-center ${wishlisted
+                        ? 'bg-red-50 border-2 border-red-500'
+                        : 'bg-white'
+                        }`}
+                >
+                    <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${wishlisted ? 'text-red-500 fill-red-500' : 'text-gray-600'}`} />
                 </button>
 
                 <div className="absolute bottom-1.5 right-1.5 sm:bottom-2 sm:right-2 z-10">

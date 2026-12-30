@@ -29,6 +29,7 @@ function Thumb({ images }) {
       src={primary.image_url}
       alt=""
       className="w-12 h-12 rounded object-cover bg-white border border-gray-200"
+      loading="lazy"
     />
   );
 }

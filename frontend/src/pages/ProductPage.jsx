@@ -3,6 +3,8 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Package, ArrowLeft, ChevronRight } from 'lucide-react';
 import { productService } from '../api/services/productService';
 import { useCart } from '../context/useCart';
+import { useRecentlyViewed } from '../context/useRecentlyViewed';
+import ProductCard from '../components/ProductCard';
 
 const ProductDetail = lazy(() => import('../components/ProductDetail'));
 
@@ -14,11 +16,13 @@ const normalizeProductImage = (product) => ({
 export default function ProductPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const { addToCart } = useCart();
+  const { addToCart, cart, removeFromCart, updateQuantity } = useCart();
+  const { addRecentlyViewed } = useRecentlyViewed();
 
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [related, setRelated] = useState([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -30,7 +34,11 @@ export default function ProductPage() {
         const data = /^\d+$/.test(slug)
           ? await productService.getProductById(slug)
           : await productService.getProductBySlug(slug);
-        if (!cancelled) setProduct(normalizeProductImage(data));
+        if (!cancelled) {
+          const normalized = normalizeProductImage(data);
+          setProduct(normalized);
+          addRecentlyViewed(normalized);
+        }
       } catch (err) {
         if (!cancelled) {
           console.error('Failed to load product:', err);
@@ -44,6 +52,38 @@ export default function ProductPage() {
     if (slug) fetchProduct();
     return () => { cancelled = true; };
   }, [slug]);
+
+  // Related products: same subcategory first, then same category.
+  useEffect(() => {
+    let cancelled = false;
+    if (!product) return;
+
+    const fetchRelated = async () => {
+      try {
+        const params = product.subcategory
+          ? { subcategory: product.subcategory }
+          : product.category
+            ? { category: product.category }
+            : null;
+        if (!params) return;
+        const data = await productService.getAllProducts(params);
+        const list = Array.isArray(data) ? data : (data?.results || []);
+        if (!cancelled) {
+          setRelated(
+            list
+              .filter((p) => String(p.id) !== String(product.id))
+              .slice(0, 8)
+              .map(normalizeProductImage)
+          );
+        }
+      } catch (err) {
+        console.error('Failed to load related products:', err);
+      }
+    };
+
+    fetchRelated();
+    return () => { cancelled = true; };
+  }, [product]);
 
   // Update document title for SEO
   useEffect(() => {
@@ -117,6 +157,26 @@ export default function ProductPage() {
             }}
           />
         </Suspense>
+
+        {related.length > 0 && (
+          <section className="mt-10 pb-8">
+            <h2 className="text-base sm:text-lg font-bold text-gray-900 mb-4">Related Products</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 sm:gap-3 md:gap-4">
+              {related.map((item, index) => (
+                <ProductCard
+                  key={item.id}
+                  product={item}
+                  cart={cart}
+                  removeFromCart={removeFromCart}
+                  updateQuantity={updateQuantity}
+                  onAddToCart={addToCart}
+                  onViewDetails={() => navigate(`/product/${item.slug || item.id}`)}
+                  priority={index < 4}
+                />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );

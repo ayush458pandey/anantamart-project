@@ -10,6 +10,7 @@ import { addressService } from '../api/services/addressService';
 import { cartService } from '../api/services/cartService';
 import { getTaxFromInclusive } from '../utils/priceUtils';
 import { cartLineTotal, cartSubtotal } from '../utils/cartPricing';
+import { useToast } from '../context/useToast';
 
 // Lazy-load InvoiceGenerator (pulls in heavy jsPDF/html2canvas libs)
 const InvoiceGenerator = lazy(() => import('./InvoiceGenerator'));
@@ -93,6 +94,7 @@ const loadRazorpay = (src) => {
 };
 
 export default function AdvancedCheckout({ cart, onClose }) {
+  const toast = useToast();
   const [step, setStep] = useState(1);
   const [selectedPayment, setSelectedPayment] = useState(null);
   const [selectedDelivery, setSelectedDelivery] = useState('standard');
@@ -236,7 +238,7 @@ export default function AdvancedCheckout({ cart, onClose }) {
     } catch (err) {
       console.error("Order processing error:", err);
       const serverError = err.response?.data?.error || err.message;
-      alert("Failed to save order: " + serverError);
+      toast.error("Failed to save order: " + serverError);
     } finally {
       setIsProcessing(false);
     }
@@ -253,7 +255,7 @@ export default function AdvancedCheckout({ cart, onClose }) {
       setShowAddressForm(false);
     } catch (error) {
       console.error("Failed to save address:", error);
-      alert("Failed to add address. Please try again.");
+      toast.error("Failed to add address. Please try again.");
     } finally {
       setIsProcessing(false);
     }
@@ -262,7 +264,7 @@ export default function AdvancedCheckout({ cart, onClose }) {
   // Handle Place Order
   const handlePlaceOrder = async () => {
     if (!selectedPayment || !selectedAddress) {
-      alert('Please select a payment method and address');
+      toast.error('Please select a payment method and address');
       return;
     }
 
@@ -271,7 +273,7 @@ export default function AdvancedCheckout({ cart, onClose }) {
     // Safety check for address
     const addressObj = addresses.find(a => a.id === selectedAddress);
     if (!addressObj) {
-      alert("Selected address is invalid. Please select again.");
+      toast.error("Selected address is invalid. Please select again.");
       setIsProcessing(false);
       return;
     }
@@ -300,7 +302,7 @@ export default function AdvancedCheckout({ cart, onClose }) {
       // 1. Manual Advance (Bank Transfer) - Skip Razorpay, require UTR
       if (selectedPayment === 'advance') {
         if (!utrNumber.trim()) {
-          alert('Please enter the UTR / Transaction Reference after making payment');
+          toast.error('Please enter the UTR / Transaction Reference after making payment');
           setIsProcessing(false);
           return;
         }
@@ -311,7 +313,7 @@ export default function AdvancedCheckout({ cart, onClose }) {
       // 1b. QR Scan Payment - Skip Razorpay, use UTR
       if (selectedPayment === 'qr-scan') {
         if (!utrNumber.trim()) {
-          alert('Please enter the UTR / Transaction ID after making payment');
+          toast.error('Please enter the UTR / Transaction ID after making payment');
           setIsProcessing(false);
           return;
         }
@@ -322,7 +324,7 @@ export default function AdvancedCheckout({ cart, onClose }) {
       // 2. Gateway Payments (UPI, Card, Netbanking)
       const res = await loadRazorpay("https://checkout.razorpay.com/v1/checkout.js");
       if (!res) {
-        alert("Razorpay SDK failed to load. Are you online?");
+        toast.error("Razorpay SDK failed to load. Are you online?");
         setIsProcessing(false);
         return;
       }
@@ -362,7 +364,7 @@ export default function AdvancedCheckout({ cart, onClose }) {
 
     } catch (error) {
       console.error("Payment Error:", error);
-      alert("Payment failed: " + error.message);
+      toast.error("Payment failed: " + error.message);
       setIsProcessing(false);
     }
   };
@@ -912,7 +914,7 @@ export default function AdvancedCheckout({ cart, onClose }) {
                     // Load Razorpay
                     const loaded = await loadRazorpay("https://checkout.razorpay.com/v1/checkout.js");
                     if (!loaded) {
-                      alert("Razorpay SDK failed to load. Are you online?");
+                      toast.error("Razorpay SDK failed to load. Are you online?");
                       setIsProcessing(false);
                       return;
                     }
@@ -952,7 +954,7 @@ export default function AdvancedCheckout({ cart, onClose }) {
 
                   } catch (error) {
                     console.error("Advance Payment Error:", error);
-                    alert("Payment failed: " + error.message);
+                    toast.error("Payment failed: " + error.message);
                     setIsProcessing(false);
                   }
                 }}

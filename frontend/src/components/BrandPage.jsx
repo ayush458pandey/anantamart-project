@@ -114,7 +114,7 @@ export default function BrandPage({ brand, allProducts = [], onBack, onProductCl
             <div className="flex items-center gap-3 rounded-lg border border-gray-100 bg-white">
                 <div className="w-14 h-14 bg-white border border-gray-200 rounded-lg flex items-center justify-center p-2 flex-shrink-0">
                     {logoUrl ? (
-                        <img src={logoUrl} alt={brand.name} className="w-full h-full object-contain" />
+                        <img src={logoUrl} alt={brand.name} className="w-full h-full object-contain" loading="lazy" />
                     ) : (
                         <div className="text-2xl font-bold text-gray-400">{brand.name.charAt(0)}</div>
                     )}
@@ -152,6 +152,7 @@ export default function BrandPage({ brand, allProducts = [], onBack, onProductCl
                                     src={logoUrl}
                                     alt={brand.name}
                                     className="w-full h-full object-contain"
+                                    loading="lazy"
                                 />
                             ) : (
                                 <div className="text-3xl font-bold text-gray-400">

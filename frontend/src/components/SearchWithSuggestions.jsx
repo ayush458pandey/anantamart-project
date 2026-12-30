@@ -184,6 +184,7 @@ export default function SearchWithSuggestions({
                                                     src={product.image}
                                                     alt={product.name}
                                                     className="w-full h-full object-contain"
+                                                    loading="lazy"
                                                 />
                                             ) : (
                                                 <Package className="w-5 h-5 text-gray-300" />

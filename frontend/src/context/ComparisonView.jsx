@@ -23,6 +23,7 @@ const ComparisonView = () => {
                 src={product.image ? `http://localhost:8000${product.image}` : 'https://via.placeholder.com/200'}
                 alt={product.name}
                 className="w-full h-48 object-cover rounded-lg"
+                loading="lazy"
               />
               <button
                 onClick={() => removeFromCompare(product.id)}

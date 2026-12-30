@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Package, Clock, CheckCircle, Truck, MapPin, XCircle, Eye, RefreshCw } from 'lucide-react';
+import { Package, Clock, CheckCircle, Truck, MapPin, XCircle, Eye, RefreshCw, FileText, Ban } from 'lucide-react';
 import { orderService } from '../api/services/orderService';
 import OrderTracking from './OrderTracking';
+import InvoiceGenerator from './InvoiceGenerator';
+import { useToast } from '../context/useToast';
 
 const statusConfig = {
   pending: { color: 'yellow', icon: Clock, label: 'Pending' },
@@ -16,7 +18,10 @@ export default function OrdersList() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [invoiceOrder, setInvoiceOrder] = useState(null);
+  const [cancellingId, setCancellingId] = useState(null);
   const [filter, setFilter] = useState('all');
+  const toast = useToast();
 
   useEffect(() => {
     fetchOrders();
@@ -31,6 +36,21 @@ export default function OrdersList() {
       console.error('Error fetching orders:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleCancelOrder = async (order) => {
+    if (!window.confirm(`Cancel order ${order.order_number}? This cannot be undone.`)) return;
+    try {
+      setCancellingId(order.id);
+      const updated = await orderService.cancelOrder(order.id);
+      setOrders(prev => prev.map(o => (o.id === order.id ? { ...o, ...updated } : o)));
+      toast.success(`Order ${order.order_number} cancelled`);
+    } catch (error) {
+      const msg = error.response?.data?.error || 'Could not cancel this order.';
+      toast.error(msg);
+    } finally {
+      setCancellingId(null);
     }
   };
 
@@ -100,6 +120,9 @@ export default function OrdersList() {
             key={order.id}
             order={order}
             onTrack={() => setSelectedOrder(order)}
+            onInvoice={() => setInvoiceOrder(order)}
+            onCancel={() => handleCancelOrder(order)}
+            cancelling={cancellingId === order.id}
           />
         ))}
       </div>
@@ -115,6 +138,14 @@ export default function OrdersList() {
         <OrderTracking
           order={selectedOrder}
           onClose={() => setSelectedOrder(null)}
+        />
+      )}
+
+      {/* Invoice Modal */}
+      {invoiceOrder && (
+        <InvoiceGenerator
+          orderData={invoiceOrder}
+          onClose={() => setInvoiceOrder(null)}
         />
       )}
     </div>
@@ -141,9 +172,10 @@ function FilterTab({ label, count, active, onClick }) {
 }
 
 // Order Card Component
-function OrderCard({ order, onTrack }) {
+function OrderCard({ order, onTrack, onInvoice, onCancel, cancelling }) {
   const config = statusConfig[order.status] || statusConfig.pending;
   const StatusIcon = config.icon;
+  const canCancel = ['pending', 'confirmed', 'packed'].includes(order.status);
 
   const colorClasses = {
     yellow: 'bg-yellow-100 text-yellow-700 border-yellow-200',
@@ -228,18 +260,31 @@ function OrderCard({ order, onTrack }) {
         </div>
 
         {/* Actions */}
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <button
             onClick={onTrack}
-            className="flex-1 bg-emerald-600 text-white font-bold py-3 rounded-lg hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2"
+            className="flex-1 min-w-[140px] bg-emerald-600 text-white font-bold py-3 rounded-lg hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2"
           >
             <Eye className="w-5 h-5" />
             Track Order
           </button>
-          <button className="flex-1 bg-gray-100 text-gray-700 font-bold py-3 rounded-lg hover:bg-gray-200 transition-colors flex items-center justify-center gap-2">
-            <RefreshCw className="w-5 h-5" />
-            Reorder
+          <button
+            onClick={onInvoice}
+            className="flex-1 min-w-[140px] bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
+          >
+            <FileText className="w-5 h-5" />
+            Invoice
           </button>
+          {canCancel && (
+            <button
+              onClick={onCancel}
+              disabled={cancelling}
+              className="flex-1 min-w-[140px] bg-red-50 text-red-700 font-bold py-3 rounded-lg hover:bg-red-100 transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              <Ban className="w-5 h-5" />
+              {cancelling ? 'Cancelling…' : 'Cancel Order'}
+            </button>
+          )}
         </div>
       </div>
     </div>

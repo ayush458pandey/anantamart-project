@@ -45,5 +45,10 @@ export const orderService = {
   verifyRazorpayPayment: async (paymentDetails) => {
     const response = await axiosInstance.post('/orders/payment/verify/', paymentDetails);
     return response.data;
+  },
+
+  cancelOrder: async (orderId) => {
+    const response = await axiosInstance.post(`/orders/${orderId}/cancel/`);
+    return response.data;
   }
 };

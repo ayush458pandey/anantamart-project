@@ -1,7 +1,8 @@
 import { useState, useMemo, useEffect } from 'react';
-import { X, ArrowLeft, Plus, Minus, ShoppingCart, Package, Truck, Shield } from 'lucide-react';
+import { X, ArrowLeft, Plus, Minus, ShoppingCart, Package, Truck, Shield, Share2, Heart, Link2 } from 'lucide-react';
 import { useCart } from '../context/useCart';
 import { useToast } from '../context/useToast';
+import { useWishlist } from '../context/useWishlist';
 import { formatCaseSize, formatMoq } from '../utils/formatters';
 
 // Smart price formatter: shows decimals only when needed (e.g., 100, 99.25, 0.50)
@@ -14,8 +15,31 @@ const formatPrice = (price) => {
 export default function ProductDetail({ product, onClose, onAddToCart, onBrandClick, embedded = false }) {
   const { fetchCart } = useCart();
   const toast = useToast();
+  const { isWishlisted, toggleWishlist } = useWishlist();
+  const wishlisted = isWishlisted(product.id);
   const [quantity, setQuantity] = useState(product.moq || 1);
   const [selectedImage, setSelectedImage] = useState(0);
+  const [shareOpen, setShareOpen] = useState(false);
+
+  const productUrl = typeof window !== 'undefined'
+    ? `${window.location.origin}/product/${product.slug || product.id}`
+    : '';
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(productUrl);
+      toast.success('Link copied to clipboard');
+      setShareOpen(false);
+    } catch {
+      toast.error('Could not copy link');
+    }
+  };
+
+  const handleWhatsAppShare = () => {
+    const text = `${product.name} — ₹${formatPrice(product.base_price)} on Ananta Mart\n${productUrl}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    setShareOpen(false);
+  };
 
   // --- STRUCTURED VARIANTS (size / colour / etc.) ---
   // Group the product's variants by variant_type so each dimension renders as
@@ -374,6 +398,53 @@ export default function ProductDetail({ product, onClose, onAddToCart, onBrandCl
                   <p className="text-sm text-gray-500 mt-1.5">
                     {product.unit ? `Net quantity - ${product.unit}` : 'Inclusive of all taxes'}
                   </p>
+
+                  {/* Share / Wishlist actions */}
+                  <div className="flex items-center gap-2 mt-3 relative">
+                    <button
+                      type="button"
+                      onClick={() => toggleWishlist(product)}
+                      aria-pressed={wishlisted}
+                      aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${wishlisted
+                        ? 'border-red-200 bg-red-50 text-red-600'
+                        : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+                        }`}
+                    >
+                      <Heart className={`w-4 h-4 ${wishlisted ? 'fill-red-500 text-red-500' : ''}`} />
+                      {wishlisted ? 'Wishlisted' : 'Wishlist'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShareOpen(open => !open)}
+                      aria-expanded={shareOpen}
+                      aria-label="Share product"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 text-xs font-semibold transition-colors"
+                    >
+                      <Share2 className="w-4 h-4" />
+                      Share
+                    </button>
+                    {shareOpen && (
+                      <div className="absolute top-full left-0 mt-1 z-20 bg-white border border-gray-200 rounded-lg shadow-lg py-1 min-w-[180px]">
+                        <button
+                          type="button"
+                          onClick={handleWhatsAppShare}
+                          className="flex items-center gap-2 w-full text-left px-3 py-2 text-xs text-gray-700 hover:bg-gray-50"
+                        >
+                          <Share2 className="w-3.5 h-3.5 text-emerald-600" />
+                          Share on WhatsApp
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleCopyLink}
+                          className="flex items-center gap-2 w-full text-left px-3 py-2 text-xs text-gray-700 hover:bg-gray-50"
+                        >
+                          <Link2 className="w-3.5 h-3.5 text-gray-500" />
+                          Copy link
+                        </button>
+                      </div>
+                    )}
+                  </div>
 
                   {/* Price */}
                   <div className="flex items-center gap-3 flex-wrap mt-4">

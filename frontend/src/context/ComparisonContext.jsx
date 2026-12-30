@@ -1,8 +1,10 @@
 import React, { createContext, useState, useEffect } from 'react';
+import { useToast } from './useToast';
 
 const ComparisonContext = createContext();
 
 export const ComparisonProvider = ({ children }) => {
+  const toast = useToast();
   // Support both naming conventions to prevent errors
   const [compareList, setCompareList] = useState([]);
   const [isOpen, setIsOpen] = useState(false); // UI needs this for the drawer
@@ -28,7 +30,7 @@ export const ComparisonProvider = ({ children }) => {
     setCompareList(prev => {
       if (prev.find(p => p.id === product.id)) return prev;
       if (prev.length >= 4) {
-        alert('You can compare up to 4 products only!');
+        toast.info('You can compare up to 4 products only!');
         return prev;
       }
       setIsOpen(true); // Open the drawer when added

@@ -3,12 +3,14 @@ import { FileText, Package, Plus, Minus, ShoppingCart, Download, X, Loader } fro
 import { generateInvoicePDF } from '../utils/invoicePDF';
 import { cartLineUnitPrice, cartLineTotal } from '../utils/cartPricing';
 import { formatMoq } from '../utils/formatters';
+import { useToast } from '../context/useToast';
 
 const INDIAN_STATES = [
     "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Andaman and Nicobar Islands", "Chandigarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Lakshadweep", "Puducherry"
 ];
 
 export default function EstimateView({ cart, removeFromCart, updateQuantity, subtotal, cgst, sgst, total, onCheckout }) {
+    const toast = useToast();
     const [showBuyerForm, setShowBuyerForm] = useState(false);
     const [formData, setFormData] = useState(() => {
         try {
@@ -44,19 +46,19 @@ export default function EstimateView({ cart, removeFromCart, updateQuantity, sub
     const handleFormSubmit = (e) => {
         e.preventDefault();
         if (!formData.name.trim() || !formData.address.trim() || !formData.phone.trim()) {
-            alert('Please fill in all required fields');
+            toast.error('Please fill in all required fields');
             return;
         }
         if (formData.hasGST && !formData.gstin.trim()) {
-            alert('Please enter your GSTIN number');
+            toast.error('Please enter your GSTIN number');
             return;
         }
         if (formData.phone && !/^\d{10}$/.test(formData.phone.replace(/\D/g, ''))) {
-            alert('Please enter a valid 10-digit phone number');
+            toast.error('Please enter a valid 10-digit phone number');
             return;
         }
         if (formData.pincode && !/^\d{6}$/.test(formData.pincode.trim())) {
-            alert('Please enter a valid 6-digit PIN code');
+            toast.error('Please enter a valid 6-digit PIN code');
             return;
         }
 

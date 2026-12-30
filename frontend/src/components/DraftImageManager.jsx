@@ -179,6 +179,7 @@ export default function DraftImageManager({ draft, onChanged }) {
             src={image.image_url}
             alt={image.alt_text || ''}
             className="w-14 h-16 object-cover rounded bg-white border border-gray-100"
+            loading="lazy"
           />
 
           <div className="flex-1 min-w-0">
