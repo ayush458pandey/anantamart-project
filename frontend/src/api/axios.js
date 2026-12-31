@@ -33,6 +33,13 @@ const axiosInstance = axios.create({
 let isRefreshing = false;
 let failedQueue = [];
 
+// A session can only exist if the user signed in during this tab (access token
+// in memory) or a previous visit left the cached user behind. The refresh token
+// itself is an HttpOnly cookie we cannot read, so this is a hint, not proof —
+// but when it is false there is nothing to refresh and the request can fail
+// quietly instead of firing a guaranteed-401 round trip.
+const hasSessionHint = () => Boolean(getAccessToken() || localStorage.getItem('user'));
+
 const processQueue = (error, token = null) => {
   failedQueue.forEach(prom => {
     if (error) {
@@ -85,6 +92,13 @@ axiosInstance.interceptors.response.use(
       !originalRequest.url?.includes('/register') &&
       !originalRequest.url?.includes('/token/refresh')
     ) {
+      // Anonymous visitors have no session to restore. Without this check every
+      // cold page load fires /user/me/ -> 401 -> /token/refresh/ -> 401, which
+      // fills the console with two failed requests for no reason.
+      if (!hasSessionHint()) {
+        return Promise.reject(error);
+      }
+
       if (isRefreshing) {
         // Queue requests while refreshing
         return new Promise((resolve, reject) => {

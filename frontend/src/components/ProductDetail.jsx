@@ -242,6 +242,17 @@ export default function ProductDetail({ product, onClose, onAddToCart, onBrandCl
       return;
     }
 
+    // Stock guard: the server rejects an over-stock add with 400, so catch it
+    // here with a message that says what is actually wrong.
+    if (!hasVariantOptions && totalQuantity > effectiveStock) {
+      toast.error(
+        effectiveStock > 0
+          ? `Only ${effectiveStock} in stock`
+          : 'This product is out of stock'
+      );
+      return;
+    }
+
     try {
       // Use cartService to handle auth/cookies correctly
       const { cartService } = await import('../api/services/cartService');
@@ -743,16 +754,18 @@ export default function ProductDetail({ product, onClose, onAddToCart, onBrandCl
                   <button
                     onClick={handleAddToCart}
                     className={`w-full font-bold py-3.5 rounded-xl transition-colors flex items-center justify-center gap-2 mt-4 ${
-                      totalQuantity > 0
+                      totalQuantity > 0 && (hasVariantOptions || effectiveStock > 0)
                         ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
                         : 'bg-gray-200 text-gray-500 cursor-not-allowed'
                     }`}
-                    disabled={totalQuantity === 0}
+                    disabled={totalQuantity === 0 || (!hasVariantOptions && effectiveStock <= 0)}
                   >
                     <ShoppingCart className="w-5 h-5" />
-                    {totalQuantity === 0
-                      ? (hasColors ? 'Select variants to add' : hasVariantOptions ? 'Choose options to add' : 'Add to Cart')
-                      : `Add ${totalQuantity} item${totalQuantity > 1 ? 's' : ''} to Cart`}
+                    {!hasVariantOptions && effectiveStock <= 0
+                      ? 'Out of Stock'
+                      : totalQuantity === 0
+                        ? (hasColors ? 'Select variants to add' : hasVariantOptions ? 'Choose options to add' : 'Add to Cart')
+                        : `Add ${totalQuantity} item${totalQuantity > 1 ? 's' : ''} to Cart`}
                   </button>
                 </div>
 

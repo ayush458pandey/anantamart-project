@@ -43,8 +43,8 @@ createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <ErrorBoundary>
         <AuthProvider>
-          <CartProvider>
-            <ToastProvider>
+          <ToastProvider>
+            <CartProvider>
               <ComparisonProvider>
                 <WishlistProvider>
                   <RecentlyViewedProvider>
@@ -54,8 +54,8 @@ createRoot(document.getElementById('root')).render(
                   </RecentlyViewedProvider>
                 </WishlistProvider>
               </ComparisonProvider>
-            </ToastProvider>
-          </CartProvider>
+            </CartProvider>
+          </ToastProvider>
         </AuthProvider>
       </ErrorBoundary>
     </BrowserRouter>
