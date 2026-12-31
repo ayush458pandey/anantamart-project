@@ -211,8 +211,13 @@ REST_FRAMEWORK = {
     'PAGE_SIZE': 100,
     # Per-token limit for the restricted AI API. Keyed on the token prefix,
     # not the client IP, because an AI provider may call from many addresses.
+    # `login` / `register` are used by ScopedRateThrottle on the auth views;
+    # they must exist here too, because production.py is not the only settings
+    # module the API can boot with.
     'DEFAULT_THROTTLE_RATES': {
         'ai_token': '60/minute',
+        'login': '5/minute',
+        'register': '3/minute',
     },
 }
 
