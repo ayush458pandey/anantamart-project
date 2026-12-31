@@ -3,7 +3,6 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Package, ArrowLeft, ChevronRight } from 'lucide-react';
 import { productService } from '../api/services/productService';
 import { useCart } from '../context/useCart';
-import { useRecentlyViewed } from '../context/useRecentlyViewed';
 import ProductCard from '../components/ProductCard';
 
 const ProductDetail = lazy(() => import('../components/ProductDetail'));
@@ -17,7 +16,6 @@ export default function ProductPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const { addToCart, cart, removeFromCart, updateQuantity } = useCart();
-  const { addRecentlyViewed } = useRecentlyViewed();
 
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -37,7 +35,6 @@ export default function ProductPage() {
         if (!cancelled) {
           const normalized = normalizeProductImage(data);
           setProduct(normalized);
-          addRecentlyViewed(normalized);
         }
       } catch (err) {
         if (!cancelled) {

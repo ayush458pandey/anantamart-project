@@ -9,7 +9,6 @@ import { CartProvider } from './context/CartContext';
 import { ComparisonProvider } from './context/ComparisonContext';
 import { ToastProvider } from './context/ToastContext';
 import { WishlistProvider } from './context/WishlistContext';
-import { RecentlyViewedProvider } from './context/RecentlyViewedContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
@@ -47,11 +46,9 @@ createRoot(document.getElementById('root')).render(
             <CartProvider>
               <ComparisonProvider>
                 <WishlistProvider>
-                  <RecentlyViewedProvider>
-                    <App />
-                    <Analytics />
-                    <SpeedInsights />
-                  </RecentlyViewedProvider>
+                  <App />
+                  <Analytics />
+                  <SpeedInsights />
                 </WishlistProvider>
               </ComparisonProvider>
             </CartProvider>

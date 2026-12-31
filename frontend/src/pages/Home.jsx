@@ -10,7 +10,6 @@ import {
 
 import { useProducts } from '../hooks/useProducts';
 import { useCart } from '../context/useCart';
-import { useRecentlyViewed } from '../context/useRecentlyViewed';
 
 import ProductCard from '../components/ProductCard';
 
@@ -130,7 +129,6 @@ export default function Home() {
 
     const { products, categories, loading, loadingMore, allLoaded, error } = useProducts();
     const { cart, addToCart, removeFromCart, updateQuantity } = useCart();
-    const { recentlyViewed } = useRecentlyViewed();
     const activeFilterSubcategories = useMemo(() => (
         selectedSubcategory ? [selectedSubcategory] : selectedFilterSubcategories
     ), [selectedSubcategory, selectedFilterSubcategories]);
@@ -1066,31 +1064,6 @@ export default function Home() {
                     {selectedCategory === 'all' && !searchQuery && selectedTags.length === 0 ? (
                         <div className="space-y-8 pb-10">
                             
-                            {/* Recently Viewed */}
-                            {recentlyViewed.length > 0 && (
-                                <div className="pb-4 border-b border-gray-100">
-                                    <div className="flex items-center justify-between mb-4 px-1">
-                                        <h2 className="text-base sm:text-lg font-bold text-gray-800">
-                                            Recently Viewed
-                                        </h2>
-                                    </div>
-                                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3">
-                                        {recentlyViewed.slice(0, 6).map((item) => (
-                                            <ProductCard
-                                                key={item.id}
-                                                product={item}
-                                                cart={cart}
-                                                removeFromCart={removeFromCart}
-                                                updateQuantity={updateQuantity}
-                                                onAddToCart={addToCart}
-                                                onViewDetails={() => selectProduct(item)}
-                                                onNavigateToCategory={navigateToCategory}
-                                            />
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
                             {/* Shop by Business Section */}
                             {!loadingBusinessTags && businessTags && businessTags.length > 0 && (
                                 <div className="pb-4 border-b border-gray-100">
