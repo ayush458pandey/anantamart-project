@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Search, X, Package, TrendingUp } from 'lucide-react';
+import { formatPriceUnit } from '../utils/formatters';
 
 export default function SearchWithSuggestions({
     products,
@@ -205,7 +206,7 @@ export default function SearchWithSuggestions({
                                         <p className="text-sm font-bold text-emerald-600 flex-shrink-0">
                                             {product.price_on_request
                                                 ? 'Ask for Price'
-                                                : `₹${parseFloat(product.base_price).toFixed(0)}`}
+                                                : `₹${parseFloat(product.base_price).toFixed(0)}${formatPriceUnit(product.unit) ? ` / ${formatPriceUnit(product.unit)}` : ''}`}
                                         </p>
                                     </button>
                                 ))}

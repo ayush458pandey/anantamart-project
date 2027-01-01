@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { FileText, Package, Plus, Minus, ShoppingCart, Download, X, Loader } from 'lucide-react';
 import { generateInvoicePDF } from '../utils/invoicePDF';
 import { cartLineUnitPrice, cartLineTotal } from '../utils/cartPricing';
-import { formatMoq } from '../utils/formatters';
+import { formatMoq, formatPriceUnit } from '../utils/formatters';
 import { useToast } from '../context/useToast';
 
 const INDIAN_STATES = [
@@ -112,6 +112,9 @@ export default function EstimateView({ cart, removeFromCart, updateQuantity, sub
                                     <p className="text-xs sm:text-sm text-gray-600 mt-0.5 sm:mt-1">MOQ: {formatMoq(item.product.moq, item.product.unit)}</p>
                                     <p className="font-bold text-emerald-600 mt-1 text-sm sm:text-base">
                                         ₹{cartLineUnitPrice(item).toFixed(2)}
+                                        {formatPriceUnit(item.product.unit) ? (
+                                            <span className="text-[10px] font-semibold text-emerald-700/80 ml-1">/ {formatPriceUnit(item.product.unit)}</span>
+                                        ) : null}
                                         <span className="text-[9px] text-gray-400 font-normal ml-1">(incl. GST)</span>
                                     </p>
                                 </div>

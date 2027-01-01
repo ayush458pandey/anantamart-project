@@ -21,6 +21,73 @@ export const formatMoq = (moq, unitLabel) => {
     return `${qty * pieces} ${base}`;
 };
 
+/**
+ * Short unit label to show next to a price, e.g. "/ doz", "/ pc", "/ box".
+ *
+ * `unit` holds what one orderable unit contains ("1 pack", "12 pcs", "1 pc").
+ * The price on the card is the price of ONE such unit, so the suffix has to
+ * say what it covers — a bare "₹100" leaves the buyer guessing whether that
+ * is per piece, per dozen or per box.
+ *
+ * Returns '' when the unit is unknown so callers never render a dangling "/".
+ */
+export const formatPriceUnit = (unitLabel) => {
+    const safe = String(unitLabel || '').trim();
+    if (!safe) return '';
+
+    // A bare number ("12") says nothing about what it counts.
+    if (/^\d+$/.test(safe)) return '';
+
+    // "12 pcs" / "1 dozen" -> the thing being priced is the count + noun.
+    const match = safe.match(/^(\d+)\s*(.+)$/);
+    if (!match) {
+        // A bare noun like "box" or "dozen" is already a per-unit label.
+        return safe.toLowerCase();
+    }
+
+    const pieces = parseInt(match[1], 10);
+    const base = match[2].trim();
+    if (!base) return '';
+
+    // A single-piece unit ("1 pack", "1 pc") is just the piece itself.
+    if (pieces <= 1) return shortenUnit(base);
+
+    return `${pieces} ${shortenUnit(base, pieces)}`;
+};
+
+/** "pieces" -> "pcs", "packets" -> "pkt" and so on; pluralised by count. */
+const shortenUnit = (word, count = 1) => {
+    const lower = word.toLowerCase();
+    const aliases = {
+        piece: 'pc',
+        pieces: 'pcs',
+        pcs: 'pcs',
+        pc: 'pc',
+        packet: 'pkt',
+        packets: 'pkt',
+        pkt: 'pkt',
+        pack: 'pack',
+        packs: 'pack',
+        box: 'box',
+        boxes: 'box',
+        dozen: 'doz',
+        dozens: 'doz',
+        doz: 'doz',
+        unit: 'unit',
+        units: 'unit',
+        set: 'set',
+        sets: 'set',
+        pair: 'pair',
+        pairs: 'pair',
+    };
+    const label = aliases[lower] || lower;
+    const pluralisable = ['pc', 'pkt', 'pack', 'box', 'unit', 'set', 'pair'];
+    if (count > 1 && pluralisable.includes(label)) {
+        return `${label}s`;
+    }
+    return label;
+};
+
 export const formatCaseSize = (caseSize, unitLabel) => {
     if (!caseSize) return '';
     const safeUnit = String(unitLabel || '').trim();

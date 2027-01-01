@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { Package, Plus, Minus, GitCompare, ChevronDown, ChevronUp, Heart } from 'lucide-react';
 import { useComparison } from '../context/useComparison';
 import { useWishlist } from '../context/useWishlist';
-import { formatCaseSize, formatMoq } from '../utils/formatters';
+import { formatCaseSize, formatMoq, formatPriceUnit } from '../utils/formatters';
 import { getImageSrcSet, getOptimizedImageUrl } from '../utils/imageUtils';
 import { ASK_PRICE_LABEL, isPriceOnRequest } from '../utils/priceUtils';
 
@@ -133,6 +133,9 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
         ? `${Math.floor(quantity / caseSize)} cs`
         : quantity;
     const unitLabel = product.unit || 'pcs';
+    // "₹100" alone leaves the buyer guessing pc / doz / box. Prices are per
+    // orderable unit, so show what that unit holds next to the price.
+    const priceUnit = formatPriceUnit(unitLabel);
 
     const discountPercent = product.mrp ? Math.round(((product.mrp - product.base_price) / product.mrp) * 100) : 0;
     const productImage = getOptimizedImageUrl(product.image, { width: priority ? 520 : 360 });
@@ -298,12 +301,17 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
                 <div className="flex items-center gap-1.5 sm:gap-2 mb-1">
                     {!priceOnRequest && (
                         <>
-                            <div className="bg-emerald-600 text-white px-2 sm:px-2.5 py-0.5 sm:py-1 rounded">
+                            <div className="bg-emerald-600 text-white px-2 sm:px-2.5 py-0.5 sm:py-1 rounded flex items-baseline gap-1">
                                 <span className="text-xs sm:text-sm font-bold">
                                     {hasPriceRange
                                         ? `₹${formatPrice(minVariantPrice)} – ₹${formatPrice(maxVariantPrice)}`
                                         : `₹${formatPrice(product.base_price)}`}
                                 </span>
+                                {priceUnit && (
+                                    <span className="text-[9px] sm:text-[10px] font-semibold opacity-90 whitespace-nowrap">
+                                        / {priceUnit}
+                                    </span>
+                                )}
                             </div>
                             {!hasPriceRange && product.mrp && (
                                 <span className="text-gray-500 line-through text-[10px] sm:text-xs">

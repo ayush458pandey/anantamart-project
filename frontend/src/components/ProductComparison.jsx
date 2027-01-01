@@ -2,7 +2,7 @@ import React from 'react'; // Added React import just in case
 import { X, Plus, ShoppingCart, Star, Package } from 'lucide-react';
 import { useComparison } from '../context/useComparison';
 import { useCart } from '../context/useCart';
-import { formatMoq } from '../utils/formatters';
+import { formatMoq, formatPriceUnit } from '../utils/formatters';
 
 export default function ProductComparison({ onClose }) {
   const { compareList, removeFromCompare, clearCompare } = useComparison();
@@ -120,6 +120,11 @@ export default function ProductComparison({ onClose }) {
                           <>
                             <span className="text-lg font-bold text-emerald-600 block mb-0.5">
                               ₹{parseFloat(p.base_price).toFixed(2)}
+                              {formatPriceUnit(p.unit) ? (
+                                <span className="text-[10px] font-semibold text-emerald-700/80 ml-1">
+                                  / {formatPriceUnit(p.unit)}
+                                </span>
+                              ) : null}
                             </span>
                             <div className="text-[10px] text-gray-400 line-through">
                               ₹{parseFloat(p.mrp).toFixed(2)}
@@ -321,6 +326,11 @@ export default function ProductComparison({ onClose }) {
                         <>
                           <span className="text-2xl font-bold text-emerald-600 block mb-1">
                             ₹{parseFloat(p.base_price).toFixed(2)}
+                            {formatPriceUnit(p.unit) ? (
+                              <span className="text-sm font-semibold text-emerald-700/80 ml-1">
+                                / {formatPriceUnit(p.unit)}
+                              </span>
+                            ) : null}
                           </span>
                           <div className="text-sm text-gray-400 line-through">
                             ₹{parseFloat(p.mrp).toFixed(2)}

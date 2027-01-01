@@ -3,7 +3,7 @@ import { X, ArrowLeft, Plus, Minus, ShoppingCart, Package, Truck, Shield, Share2
 import { useCart } from '../context/useCart';
 import { useToast } from '../context/useToast';
 import { useWishlist } from '../context/useWishlist';
-import { formatCaseSize, formatMoq } from '../utils/formatters';
+import { formatCaseSize, formatMoq, formatPriceUnit } from '../utils/formatters';
 import { ASK_PRICE_LABEL, isPriceOnRequest } from '../utils/priceUtils';
 import { buildPriceEnquiryUrl } from '../utils/contact';
 
@@ -124,6 +124,9 @@ export default function ProductDetail({ product, onClose, onAddToCart, onBrandCl
     (pricingVariant ? pricingVariant.effective_case_size : product.case_size) || 1;
   const effectiveStock =
     pricingVariant && pricingVariant.stock != null ? pricingVariant.stock : product.stock;
+
+  // Prices are per orderable unit; spell out what one unit holds.
+  const priceUnit = formatPriceUnit(product.unit);
 
   // Price range across all variant options (shown in the summary so buyers see
   // that sizes differ in price before they open the picker).
@@ -472,10 +475,15 @@ export default function ProductDetail({ product, onClose, onAddToCart, onBrandCl
                       </span>
                     ) : (
                       <>
-                        <span className="bg-emerald-600 text-white text-xl font-bold px-3 py-1 rounded-lg">
+                        <span className="bg-emerald-600 text-white text-xl font-bold px-3 py-1 rounded-lg flex items-baseline gap-1.5">
                           {variantPriceRange
                             ? `₹${formatPrice(variantPriceRange.min)} – ₹${formatPrice(variantPriceRange.max)}`
                             : `₹${formatPrice(effectivePrice)}`}
+                          {priceUnit && (
+                            <span className="text-xs font-semibold opacity-90 whitespace-nowrap">
+                              / {priceUnit}
+                            </span>
+                          )}
                         </span>
                         {!variantPriceRange && effectiveMrp > effectivePrice && (
                           <>
@@ -591,6 +599,7 @@ export default function ProductDetail({ product, onClose, onAddToCart, onBrandCl
                                       </div>
                                       <div className="text-xs text-gray-500">
                                         ₹{formatPrice(option.effective_base_price)}
+                                        {priceUnit ? ` / ${priceUnit}` : ''}
                                         {!isOutOfStock && (
                                           <span className="ml-2 text-gray-400">· {maxStock} in stock</span>
                                         )}
