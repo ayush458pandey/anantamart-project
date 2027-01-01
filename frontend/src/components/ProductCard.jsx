@@ -33,11 +33,10 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
     // updates, imports), which showed "In Stock" on sold-out products and let
     // the ADD button fire a request the server rejects with 400.
     //
-    // A stock-0 product is still orderable: it is made to order and delivered
-    // in 7 days, so the card shows "Made to Order" instead of blocking the add.
+    // A stock-0 product is still orderable, so the add is never blocked; the
+    // card just omits the "In Stock" badge.
     const stock = Number(product.stock) || 0;
     const isOutOfStock = stock <= 0;
-    const isMadeToOrder = isOutOfStock;
 
     // Price-on-request products ship with null prices, so they cannot be added
     // to the cart — the buyer asks for a quote instead.
@@ -80,8 +79,8 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
 
     // Add to cart (Initial Add) — uses addToCart (POST, creates item)
     const handleAdd = () => {
-        // A stock-0 product is made to order, so the add is allowed. Only clamp
-        // the quantity when there is stock to clamp against.
+        // A stock-0 product has no stock to clamp against. Only clamp the
+        // quantity when there is stock.
         const qty = stock > 0 ? Math.min(step, stock) : step;
         onAddToCart(product.id, qty);
     };
@@ -146,16 +145,13 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
                 onClick={onViewDetails}
             >
                 {/* MOQ rides on the image so it stays visible without costing
-                    a text line under the product name. Stacked under the stock
-                    badge because the two do not fit side by side on a 2-up
-                    mobile card. */}
+                    a text line under the product name. */}
                 <div className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 z-10 flex flex-col items-start gap-1">
-                    <span className={`text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full ${isMadeToOrder
-                        ? 'bg-amber-500 text-white'
-                        : 'bg-green-600 text-white'
-                        }`}>
-                        {isMadeToOrder ? 'Made to Order' : 'In Stock'}
-                    </span>
+                    {!isOutOfStock && (
+                        <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full bg-green-600 text-white">
+                            In Stock
+                        </span>
+                    )}
                     <span className="text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-white/95 text-emerald-700 shadow-sm">
                         MOQ {formatMoq(moq, unitLabel)}
                     </span>
@@ -219,9 +215,9 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
                                 onViewDetails();
                             }}
                             aria-label={`Ask for the price of ${product.name}`}
-                            className="bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-bold px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg shadow-lg active:scale-95 transition-all text-xs sm:text-sm touch-manipulation"
+                            className="bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-bold px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg shadow-lg active:scale-95 transition-all text-xs sm:text-sm touch-manipulation whitespace-nowrap"
                         >
-                            Ask Price
+                            {ASK_PRICE_LABEL}
                         </button>
                     ) : !cartItem && hasVariants ? (
                         /* Variant products (not yet in cart): open detail page to choose */
@@ -300,11 +296,7 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
 
             <div className="p-2 sm:p-3">
                 <div className="flex items-center gap-1.5 sm:gap-2 mb-1">
-                    {priceOnRequest ? (
-                        <div className="bg-amber-500 text-white px-2 sm:px-2.5 py-0.5 sm:py-1 rounded">
-                            <span className="text-xs sm:text-sm font-bold">{ASK_PRICE_LABEL}</span>
-                        </div>
-                    ) : (
+                    {!priceOnRequest && (
                         <>
                             <div className="bg-emerald-600 text-white px-2 sm:px-2.5 py-0.5 sm:py-1 rounded">
                                 <span className="text-xs sm:text-sm font-bold">

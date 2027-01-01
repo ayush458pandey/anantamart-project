@@ -297,9 +297,7 @@ function OrderCard({ order, onTrack, onInvoice, onCancel, cancelling }) {
                   ? 'Delivered'
                   : order.status === 'shipped'
                     ? 'Out for Delivery'
-                    : order.is_backorder
-                      ? 'Made to Order — delivered in 7 days'
-                      : 'Preparing for Dispatch'}
+                    : 'Preparing for Dispatch'}
               </p>
               {order.tracking_number && (
                 <p className="text-xs text-blue-700 mt-1">

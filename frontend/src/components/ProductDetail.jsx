@@ -253,8 +253,8 @@ export default function ProductDetail({ product, onClose, onAddToCart, onBrandCl
     // Stock guard: the server rejects an over-stock add with 400, so catch it
     // here with a message that says what is actually wrong.
     //
-    // A stock-0 product is made to order and delivered in 7 days, so it is
-    // allowed through instead of being blocked.
+    // A stock-0 product is still orderable, so it is allowed through instead
+    // of being blocked.
     if (!hasVariantOptions && effectiveStock > 0 && totalQuantity > effectiveStock) {
       toast.error(`Only ${effectiveStock} in stock`);
       return;
@@ -801,11 +801,6 @@ export default function ProductDetail({ product, onClose, onAddToCart, onBrandCl
                       ? (hasColors ? 'Select variants to add' : hasVariantOptions ? 'Choose options to add' : 'Add to Cart')
                       : `Add ${totalQuantity} item${totalQuantity > 1 ? 's' : ''} to Cart`}
                   </button>
-                  {!hasVariantOptions && effectiveStock <= 0 && (
-                    <p className="text-xs text-amber-600 mt-2 text-center">
-                      Made to order — delivered in 7 days
-                    </p>
-                  )}
                   </>
                   )}
                 </div>
@@ -829,7 +824,7 @@ export default function ProductDetail({ product, onClose, onAddToCart, onBrandCl
                     <DetailRow label="Case Size" value={formatCaseSize(effectiveCaseSize, product.unit)} />
                     <DetailRow
                       label="Stock Available"
-                      value={effectiveStock > 0 ? `${effectiveStock} units` : 'Made to order (7 days)'}
+                      value={effectiveStock > 0 ? `${effectiveStock} units` : 'On request'}
                     />
                   </div>
                 </div>

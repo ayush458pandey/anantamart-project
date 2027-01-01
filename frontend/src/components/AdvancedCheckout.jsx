@@ -397,7 +397,7 @@ export default function AdvancedCheckout({ cart, onClose }) {
             </p>
             {completedOrder?.is_backorder && (
               <p className="text-sm text-amber-600 mb-4">
-                Some items are made to order — expected delivery in 7 days.
+                Expected delivery in 7 days.
               </p>
             )}
             <p className="text-sm text-gray-600 mb-6">
