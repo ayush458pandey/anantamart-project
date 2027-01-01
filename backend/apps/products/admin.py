@@ -429,11 +429,12 @@ class PriceTierAdmin(admin.ModelAdmin):
     search_fields = ['product__name']
 
 
-class ProductTagInline(admin.TabularInline):
+class ProductTagInline(admin.StackedInline):
     model = ProductTag
     extra = 1
     prepopulated_fields = {'slug': ('name',)}
-    fields = ['name', 'slug', 'display_order', 'is_active']
+    fields = ['name', 'slug', 'subcategories', 'display_order', 'is_active']
+    filter_horizontal = ['subcategories']
 
 
 @admin.register(TagGroup)
