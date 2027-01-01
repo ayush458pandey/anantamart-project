@@ -72,6 +72,10 @@ class Order(models.Model):
     delivery_address = models.TextField()
     delivery_option = models.CharField(max_length=50)
     scheduled_date = models.DateField(null=True, blank=True)
+    is_backorder = models.BooleanField(
+        default=False,
+        help_text="True when at least one line exceeded available stock and must be made to order",
+    )
     
     # Payment
     payment_method = models.CharField(max_length=50, choices=PAYMENT_CHOICES)
@@ -167,6 +171,10 @@ class OrderItem(models.Model):
         help_text="GST rate (%) at time of purchase"
     )
     unit = models.CharField(max_length=50, blank=True, null=True, help_text="Unit label at time of purchase")
+    is_backorder = models.BooleanField(
+        default=False,
+        help_text="True when this line exceeded available stock and is made to order",
+    )
 
     @property
     def display_name(self):

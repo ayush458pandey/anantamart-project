@@ -3,7 +3,7 @@ Order Services - Business logic extracted from views for testability and reusabi
 """
 import random
 import string
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 import razorpay
@@ -154,23 +154,21 @@ class OrderService:
                 resolved_variants[item_data['product_id']] = variant_obj
 
             # Validate stock (variant stock when a variant is selected, else product stock)
-            if not allow_backorder:
-                out_of_stock = []
-                for item_data in items_data:
-                    product = products[item_data['product_id']]
-                    qty = item_data['quantity']
-                    variant_obj = resolved_variants.get(item_data['product_id'])
-                    if variant_obj:
-                        if variant_obj.stock < qty:
-                            out_of_stock.append(
-                                f"{product.name} ({variant_obj.name}) (available: {variant_obj.stock}, requested: {qty})"
-                            )
-                    elif product.stock < qty:
-                        out_of_stock.append(
-                            f"{product.name} (available: {product.stock}, requested: {qty})"
-                        )
-                if out_of_stock:
-                    raise ValueError(f'Insufficient stock for: {", ".join(out_of_stock)}')
+            #
+            # A line that exceeds stock is NOT rejected: the order is placed as
+            # a made-to-order (backorder) and delivered in 7 days. We only record
+            # whether any line was short so the order can be flagged.
+            backorder_lines = []
+            for item_data in items_data:
+                product = products[item_data['product_id']]
+                qty = item_data['quantity']
+                variant_obj = resolved_variants.get(item_data['product_id'])
+                if variant_obj:
+                    if variant_obj.stock < qty:
+                        backorder_lines.append(item_data['product_id'])
+                elif product.stock < qty:
+                    backorder_lines.append(item_data['product_id'])
+            is_backorder = bool(backorder_lines)
 
             # --- Server-side pricing -------------------------------------
             # Never trust subtotal / discount / tax / total from the client.
@@ -215,7 +213,8 @@ class OrderService:
                 total=totals['total'],
                 delivery_address=order_data.get('delivery_address') or '',
                 delivery_option=totals['delivery_option'],
-                scheduled_date=order_data.get('scheduled_date'),
+                scheduled_date=cls._delivery_date(order_data.get('scheduled_date'), is_backorder),
+                is_backorder=is_backorder,
                 payment_method=payment_method,
                 payment_status=payment_status,
                 transaction_id=transaction_id,
@@ -250,9 +249,13 @@ class OrderService:
                     hsn_code=product.hsn_code,
                     tax_rate=product.tax_rate,
                     unit=product.unit,
+                    is_backorder=item_data['product_id'] in backorder_lines,
                 )
 
                 # Decrement variant stock when applicable, else product stock.
+                # A backorder line has no stock to take, so skip it.
+                if item_data['product_id'] in backorder_lines:
+                    continue
                 if variant_obj:
                     if variant_obj.stock >= qty:
                         ProductVariant.objects.filter(id=variant_obj.id).update(
@@ -272,6 +275,17 @@ class OrderService:
         send_order_confirmation_email(order)
 
         return order
+
+    @staticmethod
+    def _delivery_date(requested_date, is_backorder):
+        """Delivery date for the order.
+
+        A made-to-order (backorder) order is delivered in 7 days, so its date is
+        always set to today + 7 regardless of what the client asked for.
+        """
+        if is_backorder:
+            return timezone.localdate() + timedelta(days=7)
+        return requested_date
 
     @classmethod
     def _resolve_payment(cls, user, payment_method, transaction_id):
@@ -366,6 +380,10 @@ class OrderService:
                 raise ValueError('This order is already cancelled.')
 
             for item in locked.items.select_related('variant_ref', 'product'):
+                # A backorder line never took stock, so there is nothing to put
+                # back. Restoring it would invent inventory.
+                if item.is_backorder:
+                    continue
                 if item.variant_ref_id:
                     ProductVariant.objects.filter(id=item.variant_ref_id).update(
                         stock=F('stock') + item.quantity
@@ -475,30 +493,27 @@ class StockService:
     def validate_stock(items):
         """
         Validate stock availability for items.
-        
+
+        A line that exceeds stock is NOT an error: it is placed as a
+        made-to-order (backorder) and delivered in 7 days. This check therefore
+        only reports products that do not exist.
+
         Args:
             items: List of dicts with product_id, quantity
-            
+
         Returns:
             Tuple (is_valid, out_of_stock_list)
         """
         out_of_stock = []
-        
+
         for item in items:
             try:
-                product = Product.objects.get(id=item['product_id'])
-                qty = item.get('quantity', 1)
-                if product.stock < qty:
-                    out_of_stock.append({
-                        'name': product.name,
-                        'available': product.stock,
-                        'requested': qty
-                    })
+                Product.objects.get(id=item['product_id'])
             except Product.DoesNotExist:
                 out_of_stock.append({
                     'name': f"Product #{item['product_id']}",
                     'available': 0,
                     'requested': item.get('quantity', 1)
                 })
-        
+
         return len(out_of_stock) == 0, out_of_stock

@@ -99,17 +99,15 @@ def add_to_cart(request):
 
         # Stock guard against the exact variant when we have one, otherwise
         # against the product itself.
+        #
+        # A line that exceeds stock is still allowed: the order is placed as a
+        # made-to-order (backorder) and delivered in 7 days. Only a product that
+        # is not published at all is refused (handled above).
         if variant_obj:
             if variant_obj.stock < quantity:
-                return Response(
-                    {'error': f'Only {variant_obj.stock} in stock for {variant_obj.name}'},
-                    status=400
-                )
+                pass  # backorder — allowed
         elif product.stock < quantity:
-            return Response(
-                {'error': f'Only {product.stock} in stock for {product.name}'},
-                status=400
-            )
+            pass  # backorder — allowed
         
         # Check specific variant item
         cart_item, created = CartItem.objects.get_or_create(
@@ -159,18 +157,8 @@ def update_cart_item(request, item_id):
     if quantity <= 0:
         cart_item.delete()
     else:
-        # Refuse to raise a line above what is actually in stock.
-        available = (
-            cart_item.variant_ref.stock
-            if cart_item.variant_ref_id
-            else cart_item.product.stock
-        )
-        if quantity > available:
-            label = cart_item.variant_ref.name if cart_item.variant_ref_id else cart_item.product.name
-            return Response(
-                {'error': f'Only {available} in stock for {label}'},
-                status=400
-            )
+        # A line above available stock is allowed: it becomes a made-to-order
+        # (backorder) line and is delivered in 7 days.
         cart_item.quantity = quantity
         cart_item.save()
     

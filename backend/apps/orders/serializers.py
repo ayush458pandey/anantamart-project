@@ -20,6 +20,7 @@ class OrderItemSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'product', 'variant', 'variant_ref', 'quantity', 'price', 'total',
             'sku', 'product_name', 'hsn_code', 'tax_rate', 'unit',
+            'is_backorder',
             'display_name', 'effective_sku', 'effective_hsn_code', 'effective_tax_rate',
         ]
 
@@ -32,7 +33,7 @@ class OrderSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'order_number', 'invoice_number', 'status', 'status_display',
             'subtotal', 'discount', 'cgst', 'sgst', 'igst', 'delivery_charges', 'total',
-            'delivery_address', 'delivery_option', 'scheduled_date',
+            'delivery_address', 'delivery_option', 'scheduled_date', 'is_backorder',
             'payment_method', 'payment_status',
             'buyer_gstin', 'buyer_business_name', 'place_of_supply',
             'tracking_number', 'courier_partner',
