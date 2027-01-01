@@ -69,7 +69,23 @@ const getEntityId = (value) => {
 };
 
 const getProductCategoryId = (product) => getEntityId(product.category ?? product.category_id);
-const getProductSubcategoryId = (product) => getEntityId(product.subcategory ?? product.subcategory_id);
+
+/**
+ * Every subcategory id a product is listed under: its home subcategory plus
+ * any extra subcategory it opted into. Subcategory pages use this so a product
+ * can appear in more than one listing.
+ */
+const getProductSubcategoryIds = (product) => {
+    const ids = [];
+    const push = (value) => {
+        const id = getEntityId(value);
+        if (id != null && !ids.some(existing => String(existing) === String(id))) ids.push(id);
+    };
+    push(product.subcategory ?? product.subcategory_id);
+    (product.subcategory_ids || []).forEach(push);
+    (product.extra_subcategories || []).forEach(sub => push(sub));
+    return ids;
+};
 
 const getProductBrandNames = (product) => [
     product.brand_name,
@@ -482,7 +498,8 @@ export default function Home() {
             );
             const matchesCategory = selectedCategory === 'all' || String(getProductCategoryId(product)) === String(selectedCategory);
             const matchesSubcategory = activeFilterSubcategories.length === 0 ||
-                activeFilterSubcategories.some(subcategoryId => String(getProductSubcategoryId(product)) === String(subcategoryId));
+                activeFilterSubcategories.some(subcategoryId =>
+                    getProductSubcategoryIds(product).some(id => String(id) === String(subcategoryId)));
             const brandFilterNames = selectedBrands.filter(b => b !== 'Unbranded');
             const wantsUnbranded = selectedBrands.includes('Unbranded');
             const matchesBrand = selectedBrands.length === 0 || (
@@ -609,7 +626,7 @@ export default function Home() {
             const matchesCategory = selectedCategory === 'all' ||
                 String(getProductCategoryId(product)) === String(selectedCategory);
             const matchesSubcategory = activeFilterSubcategories.some(
-                subcategoryId => String(getProductSubcategoryId(product)) === String(subcategoryId)
+                subcategoryId => getProductSubcategoryIds(product).some(id => String(id) === String(subcategoryId))
             );
             return matchesCategory && matchesSubcategory && (product.tag_list || []).length === 0;
         }).length;
