@@ -81,13 +81,15 @@ class ProductViewSet(viewsets.ModelViewSet):
         """
         queryset = super().get_queryset()
 
-        # The list serializer drops images / tiers, so there is no point
-        # prefetching them for the paginated catalogue.
+        # The list serializer drops tiers / the images gallery, but image_url
+        # still falls back to the gallery for products with no main image, so
+        # images must stay prefetched or every such row costs an extra query.
         if self.action == 'list':
             queryset = queryset.prefetch_related(None).select_related(
                 'category', 'subcategory', 'brand_ref'
             ).prefetch_related(
-                'tags__group', 'tags__subcategories', 'variants', 'extra_subcategories'
+                'tags__group', 'tags__subcategories', 'variants',
+                'extra_subcategories', 'images',
             )
 
         # A deactivated category is no longer sold, so its products must not

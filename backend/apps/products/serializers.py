@@ -258,10 +258,11 @@ class ProductSerializer(OptimizedImageMixin, serializers.ModelSerializer):
         display value can take the head of the list.
         """
         ids = [obj.subcategory_id] if obj.subcategory_id else []
-        ids.extend(
-            sub_id for sub_id in obj.extra_subcategories.values_list('id', flat=True)
-            if sub_id not in ids
-        )
+        # Iterate the prefetched relation: .values_list() would bypass the
+        # prefetch cache and fire a query per product on the list endpoint.
+        for sub in obj.extra_subcategories.all():
+            if sub.id not in ids:
+                ids.append(sub.id)
         return ids
 
     def get_extra_subcategories(self, obj):
