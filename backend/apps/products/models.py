@@ -102,6 +102,10 @@ class Product(models.Model):
         max_digits=10, decimal_places=2, null=True, blank=True,
         help_text="Cost/wholesale price paid to supplier (internal only, not shown to customers)"
     )
+    price_on_request = models.BooleanField(
+        default=False,
+        help_text="Hide the price on the storefront and show 'Ask for Price' instead",
+    )
     
     tax_rate = models.DecimalField(
         max_digits=5, 

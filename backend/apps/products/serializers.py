@@ -132,8 +132,8 @@ class TagGroupSerializer(serializers.ModelSerializer):
 class ProductVariantSerializer(OptimizedImageMixin, serializers.ModelSerializer):
     """Purchasable variation (size / colour / etc.) with fallbacks to parent product."""
     image_url = serializers.SerializerMethodField()
-    effective_base_price = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
-    effective_mrp = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True, allow_null=True)
+    effective_base_price = serializers.SerializerMethodField()
+    effective_mrp = serializers.SerializerMethodField()
     effective_sku = serializers.CharField(read_only=True)
     effective_moq = serializers.IntegerField(read_only=True)
     effective_case_size = serializers.IntegerField(read_only=True)
@@ -146,6 +146,37 @@ class ProductVariantSerializer(OptimizedImageMixin, serializers.ModelSerializer)
             'stock', 'stock_status', 'moq', 'case_size', 'effective_moq', 'effective_case_size',
             'image', 'image_url', 'hex_color', 'sort_order', 'is_active',
         ]
+
+    def _prices_hidden(self, obj):
+        """True when the parent product hides its price from this caller."""
+        product = getattr(obj, 'product', None)
+        return bool(product and product.price_on_request and not self._is_staff())
+
+    def _is_staff(self):
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        return bool(user and user.is_authenticated and user.is_staff)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if self._prices_hidden(instance):
+            # Never leak the price of a price-on-request product through its
+            # variants either.
+            data['base_price'] = None
+            data['mrp'] = None
+            data['effective_base_price'] = None
+            data['effective_mrp'] = None
+        return data
+
+    def get_effective_base_price(self, obj):
+        if self._prices_hidden(obj):
+            return None
+        return obj.effective_base_price
+
+    def get_effective_mrp(self, obj):
+        if self._prices_hidden(obj):
+            return None
+        return obj.effective_mrp
 
     def get_image_url(self, obj):
         # Variant image wins; otherwise fall back to the parent product's image.
@@ -187,12 +218,27 @@ class ProductSerializer(OptimizedImageMixin, serializers.ModelSerializer):
             'available_colors', 'available_colors_list',
             'ingredients', 'packaging_type', 'dietary_preference',
             'storage_instruction', 'usage_recommendation', 'unit', 'weight',
-            'image', 'image_url', 'images', 'mrp', 'base_price', 
+            'image', 'image_url', 'images', 'mrp', 'base_price', 'price_on_request',
             'tax_rate', 'gst_rate', 'hsn_code',  # ✅ tax_rate for writes, gst_rate for reads
             'stock', 'stock_status',
             'moq', 'case_size', 'is_active', 'created_at', 'tiers', 'tag_list',
             'has_variants', 'variants',
         ]
+
+    def _is_staff(self):
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        return bool(user and user.is_authenticated and user.is_staff)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # A price-on-request product must not leak its price to the storefront.
+        # Staff still see it so the admin can manage the catalogue.
+        if instance.price_on_request and not self._is_staff():
+            data['base_price'] = None
+            data['mrp'] = None
+            data['tiers'] = []
+        return data
 
     def get_variants(self, obj):
         """Only active variants, serialized with request context for absolute image URLs."""
@@ -430,7 +476,7 @@ class ProductWriteSerializer(serializers.ModelSerializer):
         fields = [
             'name', 'sku', 'description',
             'category_name', 'subcategory_name', 'brand_name', 'tag_names',
-            'base_price', 'mrp', 'purchase_price', 'tax_rate', 'hsn_code',
+            'base_price', 'mrp', 'purchase_price', 'price_on_request', 'tax_rate', 'hsn_code',
             'moq', 'case_size', 'stock', 'stock_status', 'unit', 'weight',
             'product_type', 'key_features', 'available_colors',
             'packaging_type', 'dietary_preference', 'ingredients',
@@ -443,6 +489,7 @@ class ProductWriteSerializer(serializers.ModelSerializer):
             'is_active': {'required': False},
             'has_variants': {'required': False},
             'image': {'required': False},
+            'price_on_request': {'required': False},
         }
 
     # --- field level ---------------------------------------------------------

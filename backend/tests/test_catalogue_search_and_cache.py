@@ -59,7 +59,7 @@ def test_search_returns_lightweight_rows(anonymous_client, product):
 
     assert set(row) == {
         'id', 'name', 'slug', 'sku', 'image_url', 'base_price', 'mrp',
-        'unit', 'category_name', 'brand_name',
+        'price_on_request', 'unit', 'category_name', 'brand_name',
     }
 
 

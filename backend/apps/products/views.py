@@ -194,6 +194,9 @@ class ProductViewSet(viewsets.ModelViewSet):
         ).distinct()
 
         limit = min(int(request.query_params.get('limit', 20) or 20), 50)
+        is_staff = bool(
+            request.user and request.user.is_authenticated and request.user.is_staff
+        )
         results = []
         for product in queryset[:limit]:
             image_url = None
@@ -205,14 +208,16 @@ class ProductViewSet(viewsets.ModelViewSet):
                 chosen = primary or (gallery[0] if gallery else None)
                 if chosen and chosen.image:
                     image_url = request.build_absolute_uri(chosen.image.url)
+            hide_price = product.price_on_request and not is_staff
             results.append({
                 'id': product.id,
                 'name': product.name,
                 'slug': product.slug,
                 'sku': product.sku,
                 'image_url': image_url,
-                'base_price': str(product.base_price),
-                'mrp': str(product.mrp) if product.mrp is not None else None,
+                'base_price': None if hide_price else str(product.base_price),
+                'mrp': None if hide_price else (str(product.mrp) if product.mrp is not None else None),
+                'price_on_request': product.price_on_request,
                 'unit': product.unit,
                 'category_name': product.category.name if product.category else '',
                 'brand_name': product.brand_ref.name if product.brand_ref else product.brand,

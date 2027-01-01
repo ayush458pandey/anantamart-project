@@ -97,6 +97,15 @@ def add_to_cart(request):
         elif not variant:
             variant = ''
 
+        # A price-on-request product has no public price, so it cannot go into
+        # the cart (the cart would show a null/zero price). The buyer asks for a
+        # quote instead.
+        if product.price_on_request:
+            return Response(
+                {'error': 'This product is price on request. Please contact us for a quote.'},
+                status=400
+            )
+
         # Stock guard against the exact variant when we have one, otherwise
         # against the product itself.
         #

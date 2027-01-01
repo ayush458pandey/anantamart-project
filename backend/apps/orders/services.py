@@ -139,6 +139,17 @@ class OrderService:
                     + ', '.join(str(pid) for pid in inactive_ids)
                 )
 
+            # A price-on-request product has no public price, so it cannot be
+            # ordered directly. The buyer must ask for a quote first.
+            price_on_request_ids = [
+                pid for pid, product in products.items() if product.price_on_request
+            ]
+            if price_on_request_ids:
+                raise ValueError(
+                    'These products are price on request. Please contact us for a quote: '
+                    + ', '.join(str(pid) for pid in price_on_request_ids)
+                )
+
             # Resolve the exact variant for each line (explicit id, else label match)
             resolved_variants = {}
             for item_data in items_data:
