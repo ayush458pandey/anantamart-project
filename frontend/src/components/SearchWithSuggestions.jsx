@@ -203,7 +203,9 @@ export default function SearchWithSuggestions({
 
                                         {/* Price */}
                                         <p className="text-sm font-bold text-emerald-600 flex-shrink-0">
-                                            ₹{parseFloat(product.base_price).toFixed(0)}
+                                            {product.price_on_request
+                                                ? 'Ask for Price'
+                                                : `₹${parseFloat(product.base_price).toFixed(0)}`}
                                         </p>
                                     </button>
                                 ))}

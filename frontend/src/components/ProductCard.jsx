@@ -4,6 +4,7 @@ import { useComparison } from '../context/useComparison';
 import { useWishlist } from '../context/useWishlist';
 import { formatCaseSize, formatMoq } from '../utils/formatters';
 import { getImageSrcSet, getOptimizedImageUrl } from '../utils/imageUtils';
+import { ASK_PRICE_LABEL, isPriceOnRequest } from '../utils/priceUtils';
 
 // Smart price formatter: shows decimals only when needed (e.g., 100, 99.25, 0.50)
 const formatPrice = (price) => {
@@ -37,6 +38,10 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
     const stock = Number(product.stock) || 0;
     const isOutOfStock = stock <= 0;
     const isMadeToOrder = isOutOfStock;
+
+    // Price-on-request products ship with null prices, so they cannot be added
+    // to the cart — the buyer asks for a quote instead.
+    const priceOnRequest = isPriceOnRequest(product);
 
     // Products with structured variants (size / colour / etc.) must be configured
     // on the detail page before adding, so the grid routes there instead.
@@ -206,7 +211,19 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
                 </button>
 
                 <div className="absolute bottom-1.5 right-1.5 sm:bottom-2 sm:right-2 z-10">
-                    {!cartItem && hasVariants ? (
+                    {priceOnRequest ? (
+                        /* Price on request: no cart action, open the detail page to enquire */
+                        <button
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onViewDetails();
+                            }}
+                            aria-label={`Ask for the price of ${product.name}`}
+                            className="bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-bold px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg shadow-lg active:scale-95 transition-all text-xs sm:text-sm touch-manipulation"
+                        >
+                            Ask Price
+                        </button>
+                    ) : !cartItem && hasVariants ? (
                         /* Variant products (not yet in cart): open detail page to choose */
                         <button
                             onClick={(e) => {
@@ -283,17 +300,25 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
 
             <div className="p-2 sm:p-3">
                 <div className="flex items-center gap-1.5 sm:gap-2 mb-1">
-                    <div className="bg-emerald-600 text-white px-2 sm:px-2.5 py-0.5 sm:py-1 rounded">
-                        <span className="text-xs sm:text-sm font-bold">
-                            {hasPriceRange
-                                ? `₹${formatPrice(minVariantPrice)} – ₹${formatPrice(maxVariantPrice)}`
-                                : `₹${formatPrice(product.base_price)}`}
-                        </span>
-                    </div>
-                    {!hasPriceRange && product.mrp && (
-                        <span className="text-gray-500 line-through text-[10px] sm:text-xs">
-                            ₹{formatPrice(product.mrp)}
-                        </span>
+                    {priceOnRequest ? (
+                        <div className="bg-amber-500 text-white px-2 sm:px-2.5 py-0.5 sm:py-1 rounded">
+                            <span className="text-xs sm:text-sm font-bold">{ASK_PRICE_LABEL}</span>
+                        </div>
+                    ) : (
+                        <>
+                            <div className="bg-emerald-600 text-white px-2 sm:px-2.5 py-0.5 sm:py-1 rounded">
+                                <span className="text-xs sm:text-sm font-bold">
+                                    {hasPriceRange
+                                        ? `₹${formatPrice(minVariantPrice)} – ₹${formatPrice(maxVariantPrice)}`
+                                        : `₹${formatPrice(product.base_price)}`}
+                                </span>
+                            </div>
+                            {!hasPriceRange && product.mrp && (
+                                <span className="text-gray-500 line-through text-[10px] sm:text-xs">
+                                    ₹{formatPrice(product.mrp)}
+                                </span>
+                            )}
+                        </>
                     )}
                     <button
                         type="button"
@@ -315,7 +340,7 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
                     </div>
                 )}
 
-                {!hasVariants && discountPercent > 0 && (
+                {!hasVariants && !priceOnRequest && discountPercent > 0 && (
                     <div className="text-[10px] sm:text-[11px] text-gray-600 mb-1.5 sm:mb-2 font-semibold">
                         {discountPercent}% OFF
                     </div>

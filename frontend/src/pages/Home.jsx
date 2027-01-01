@@ -543,6 +543,9 @@ export default function Home() {
             const matchesPrice = (() => {
                 const min = parseFloat(priceRange?.min);
                 const max = parseFloat(priceRange?.max);
+                // Price-on-request products have no price to compare, so a price
+                // filter must not silently drop them.
+                if (product.price_on_request) return true;
                 const price = parseFloat(product.base_price);
                 if (isNaN(price)) return true;
                 if (!isNaN(min) && price < min) return false;
@@ -567,12 +570,23 @@ export default function Home() {
         if (sortBy === 'default') return list;
 
         const sorted = [...list];
+        // Price-on-request products have no price; keep them at the end of a
+        // price sort instead of letting NaN scramble the order.
+        const priceOf = (p) => {
+            const value = parseFloat(p.base_price);
+            return isNaN(value) ? Number.POSITIVE_INFINITY : value;
+        };
         switch (sortBy) {
             case 'price-asc':
-                sorted.sort((a, b) => parseFloat(a.base_price) - parseFloat(b.base_price));
+                sorted.sort((a, b) => priceOf(a) - priceOf(b));
                 break;
             case 'price-desc':
-                sorted.sort((a, b) => parseFloat(b.base_price) - parseFloat(a.base_price));
+                sorted.sort((a, b) => {
+                    const av = priceOf(a);
+                    const bv = priceOf(b);
+                    if (av === bv) return 0;
+                    return av === Number.POSITIVE_INFINITY ? 1 : bv === Number.POSITIVE_INFINITY ? -1 : bv - av;
+                });
                 break;
             case 'name-asc':
                 sorted.sort((a, b) => (a.name || '').localeCompare(b.name || ''));

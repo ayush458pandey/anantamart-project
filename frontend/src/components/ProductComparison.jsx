@@ -112,12 +112,20 @@ export default function ProductComparison({ onClose }) {
                     compareList={compareList}
                     values={compareList.map((p) => (
                       <div key={p.id} className="text-center w-full">
-                        <span className="text-lg font-bold text-emerald-600 block mb-0.5">
-                          ₹{parseFloat(p.base_price).toFixed(2)}
-                        </span>
-                        <div className="text-[10px] text-gray-400 line-through">
-                          ₹{parseFloat(p.mrp).toFixed(2)}
-                        </div>
+                        {p.price_on_request ? (
+                          <span className="text-sm font-bold text-amber-600 block mb-0.5">
+                            Ask for Price
+                          </span>
+                        ) : (
+                          <>
+                            <span className="text-lg font-bold text-emerald-600 block mb-0.5">
+                              ₹{parseFloat(p.base_price).toFixed(2)}
+                            </span>
+                            <div className="text-[10px] text-gray-400 line-through">
+                              ₹{parseFloat(p.mrp).toFixed(2)}
+                            </div>
+                          </>
+                        )}
                       </div>
                     ))}
                   />
@@ -127,6 +135,13 @@ export default function ProductComparison({ onClose }) {
                     label="Discount"
                     compareList={compareList}
                     values={compareList.map((p) => {
+                      if (p.price_on_request) {
+                        return (
+                          <div key={p.id} className="text-center">
+                            <span className="text-gray-400 text-[10px]">—</span>
+                          </div>
+                        );
+                      }
                       const discount = Math.round(((p.mrp - p.base_price) / p.mrp) * 100);
                       return (
                         <div key={p.id} className="text-center">
@@ -298,12 +313,20 @@ export default function ProductComparison({ onClose }) {
                   compareList={compareList}
                   values={compareList.map((p) => (
                     <div key={p.id} className="text-center w-full">
-                      <span className="text-2xl font-bold text-emerald-600 block mb-1">
-                        ₹{parseFloat(p.base_price).toFixed(2)}
-                      </span>
-                      <div className="text-sm text-gray-400 line-through">
-                        ₹{parseFloat(p.mrp).toFixed(2)}
-                      </div>
+                      {p.price_on_request ? (
+                        <span className="text-lg font-bold text-amber-600 block mb-1">
+                          Ask for Price
+                        </span>
+                      ) : (
+                        <>
+                          <span className="text-2xl font-bold text-emerald-600 block mb-1">
+                            ₹{parseFloat(p.base_price).toFixed(2)}
+                          </span>
+                          <div className="text-sm text-gray-400 line-through">
+                            ₹{parseFloat(p.mrp).toFixed(2)}
+                          </div>
+                        </>
+                      )}
                     </div>
                   ))}
                 />
@@ -313,6 +336,13 @@ export default function ProductComparison({ onClose }) {
                   label="Discount"
                   compareList={compareList}
                   values={compareList.map((p) => {
+                    if (p.price_on_request) {
+                      return (
+                        <div key={p.id} className="text-center">
+                          <span className="text-gray-400 text-sm">—</span>
+                        </div>
+                      );
+                    }
                     const discount = Math.round(((p.mrp - p.base_price) / p.mrp) * 100);
                     return (
                       <div key={p.id} className="text-center">

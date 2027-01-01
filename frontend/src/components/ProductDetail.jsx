@@ -4,6 +4,8 @@ import { useCart } from '../context/useCart';
 import { useToast } from '../context/useToast';
 import { useWishlist } from '../context/useWishlist';
 import { formatCaseSize, formatMoq } from '../utils/formatters';
+import { ASK_PRICE_LABEL, isPriceOnRequest } from '../utils/priceUtils';
+import { buildPriceEnquiryUrl } from '../utils/contact';
 
 // Smart price formatter: shows decimals only when needed (e.g., 100, 99.25, 0.50)
 const formatPrice = (price) => {
@@ -21,6 +23,11 @@ export default function ProductDetail({ product, onClose, onAddToCart, onBrandCl
   const [selectedImage, setSelectedImage] = useState(0);
   const [shareOpen, setShareOpen] = useState(false);
 
+  // Price-on-request products arrive with null prices and cannot be added to
+  // the cart; the buyer sends a quote request instead.
+  const priceOnRequest = isPriceOnRequest(product);
+  const enquiryUrl = priceOnRequest ? buildPriceEnquiryUrl(product) : null;
+
   const productUrl = typeof window !== 'undefined'
     ? `${window.location.origin}/product/${product.slug || product.id}`
     : '';
@@ -36,7 +43,8 @@ export default function ProductDetail({ product, onClose, onAddToCart, onBrandCl
   };
 
   const handleWhatsAppShare = () => {
-    const text = `${product.name} — ₹${formatPrice(product.base_price)} on Ananta Mart\n${productUrl}`;
+    const pricePart = priceOnRequest ? ASK_PRICE_LABEL : `₹${formatPrice(product.base_price)}`;
+    const text = `${product.name} — ${pricePart} on Ananta Mart\n${productUrl}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
     setShareOpen(false);
   };
@@ -458,19 +466,27 @@ export default function ProductDetail({ product, onClose, onAddToCart, onBrandCl
 
                   {/* Price */}
                   <div className="flex items-center gap-3 flex-wrap mt-4">
-                    <span className="bg-emerald-600 text-white text-xl font-bold px-3 py-1 rounded-lg">
-                      {variantPriceRange
-                        ? `₹${formatPrice(variantPriceRange.min)} – ₹${formatPrice(variantPriceRange.max)}`
-                        : `₹${formatPrice(effectivePrice)}`}
-                    </span>
-                    {!variantPriceRange && effectiveMrp > effectivePrice && (
+                    {priceOnRequest ? (
+                      <span className="bg-amber-500 text-white text-xl font-bold px-3 py-1 rounded-lg">
+                        {ASK_PRICE_LABEL}
+                      </span>
+                    ) : (
                       <>
-                        <span className="text-gray-400 line-through text-sm">
-                          MRP ₹{formatPrice(effectiveMrp)}
+                        <span className="bg-emerald-600 text-white text-xl font-bold px-3 py-1 rounded-lg">
+                          {variantPriceRange
+                            ? `₹${formatPrice(variantPriceRange.min)} – ₹${formatPrice(variantPriceRange.max)}`
+                            : `₹${formatPrice(effectivePrice)}`}
                         </span>
-                        <span className="text-emerald-600 text-sm font-semibold">
-                          ₹{formatPrice(effectiveMrp - effectivePrice)} OFF
-                        </span>
+                        {!variantPriceRange && effectiveMrp > effectivePrice && (
+                          <>
+                            <span className="text-gray-400 line-through text-sm">
+                              MRP ₹{formatPrice(effectiveMrp)}
+                            </span>
+                            <span className="text-emerald-600 text-sm font-semibold">
+                              ₹{formatPrice(effectiveMrp - effectivePrice)} OFF
+                            </span>
+                          </>
+                        )}
                       </>
                     )}
                   </div>
@@ -500,6 +516,27 @@ export default function ProductDetail({ product, onClose, onAddToCart, onBrandCl
 
                 {/* Card 2 — Order / quantity */}
                 <div className="bg-white border border-gray-200 rounded-2xl p-5">
+                  {priceOnRequest ? (
+                    <div>
+                      <p className="text-sm text-gray-700 leading-relaxed">
+                        Price for this item is available on request. Send us an enquiry and we
+                        will share the current rate and availability.
+                      </p>
+                      <a
+                        href={enquiryUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full font-bold py-3.5 rounded-xl transition-colors flex items-center justify-center gap-2 mt-4 bg-amber-500 hover:bg-amber-600 text-white"
+                      >
+                        <ShoppingCart className="w-5 h-5" />
+                        Ask for Price on WhatsApp
+                      </a>
+                      <p className="text-xs text-gray-500 mt-2 text-center">
+                        MOQ: {formatMoq(effectiveMoq, product.unit)}
+                      </p>
+                    </div>
+                  ) : (
+                  <>
                   {/* Structured variants (size / colour / etc.) */}
                   {hasVariantOptions && (
                     <div className="space-y-4 mb-4">
@@ -768,6 +805,8 @@ export default function ProductDetail({ product, onClose, onAddToCart, onBrandCl
                     <p className="text-xs text-amber-600 mt-2 text-center">
                       Made to order — delivered in 7 days
                     </p>
+                  )}
+                  </>
                   )}
                 </div>
 

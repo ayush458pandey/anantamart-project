@@ -3,6 +3,18 @@
  * All prices shown on the site include GST.
  */
 
+/** Label shown wherever a product hides its price from the storefront. */
+export const ASK_PRICE_LABEL = 'Ask for Price';
+
+/**
+ * True when the product's price is hidden from the storefront and buyers must
+ * request a quote. The API nulls `base_price`/`mrp`/`tiers` for these products,
+ * so every price render path must check this flag before formatting.
+ */
+export function isPriceOnRequest(product) {
+    return Boolean(product && product.price_on_request);
+}
+
 /**
  * Returns the tax-inclusive price (rounded to nearest integer).
  * @param {number|string} basePrice - The base price (ex-GST)
