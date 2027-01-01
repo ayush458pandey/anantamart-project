@@ -22,6 +22,7 @@ import TagDirectory from '../components/TagDirectory';
 import TagSidebar from '../components/TagSidebar';
 import { UNTAGGED_TAG_ID } from '../utils/tagConstants';
 import { getOptimizedImageUrl } from '../utils/imageUtils';
+import { loadBrowseState, saveBrowseState } from '../utils/browseState';
 
 import '../index.css';
 
@@ -110,16 +111,32 @@ const isUnbrandedProduct = (product) => {
 export default function Home() {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
-    const [selectedCategory, setSelectedCategory] = useState('all');
+
+    // A reload used to drop the user back to the homepage root: the selected
+    // category, subcategory and brand live in React state and never touch the
+    // URL. Seed them from the state saved on the last change so F5 lands where
+    // the user was.
+    const restoredBrowse = React.useMemo(
+        () => loadBrowseState(typeof window !== 'undefined' ? window.sessionStorage : null),
+        []
+    );
+
+    const [selectedCategory, setSelectedCategory] = useState(
+        restoredBrowse?.categoryId ?? 'all'
+    );
     const [searchQuery, setSearchQuery] = useState('');
 
     // Visual browsing state
     const [subcategories, setSubcategories] = useState([]);
-    const [selectedSubcategory, setSelectedSubcategory] = useState(null);
+    const [selectedSubcategory, setSelectedSubcategory] = useState(
+        restoredBrowse?.subcategoryId ?? null
+    );
     const [loadingSubcategories, setLoadingSubcategories] = useState(false);
-    const [showSubcategoryView, setShowSubcategoryView] = useState(true);
+    const [showSubcategoryView, setShowSubcategoryView] = useState(
+        restoredBrowse?.showSubcategoryView ?? true
+    );
     const [brands, setBrands] = useState([]);
-    const [selectedBrand, setSelectedBrand] = useState(null);
+    const [selectedBrand, setSelectedBrand] = useState(restoredBrowse?.brandId ?? null);
     const [loadingBrands, setLoadingBrands] = useState(false);
     const [showBrandRail, setShowBrandRail] = useState(false);
     const [brandRailOpen, setBrandRailOpen] = useState(false);
@@ -127,9 +144,11 @@ export default function Home() {
     const [filterOptions, setFilterOptions] = useState(null);
     const [businessTags, setBusinessTags] = useState([]);
     const [loadingBusinessTags, setLoadingBusinessTags] = useState(false);
-    const [selectedBrands, setSelectedBrands] = useState([]);
-    const [selectedFilterSubcategories, setSelectedFilterSubcategories] = useState([]);
-    const [selectedTags, setSelectedTags] = useState([]);
+    const [selectedBrands, setSelectedBrands] = useState(restoredBrowse?.brandNames ?? []);
+    const [selectedFilterSubcategories, setSelectedFilterSubcategories] = useState(
+        restoredBrowse?.filterSubcategoryIds ?? []
+    );
+    const [selectedTags, setSelectedTags] = useState(restoredBrowse?.tagIds ?? []);
     const [priceRange, setPriceRange] = useState({ min: '', max: '' });
     const [sortBy, setSortBy] = useState('default');
     const [loadingFilters, setLoadingFilters] = useState(false);
@@ -142,12 +161,40 @@ export default function Home() {
 
     // Ref to track intentional navigation
     const intentionalNavRef = React.useRef({ subcategoryId: null, navigating: false });
+    // True once, on the first effect run after a reload that restored state.
+    const skipCategoryResetRef = React.useRef(
+        Boolean(restoredBrowse && restoredBrowse.categoryId !== null)
+    );
 
     const { products, categories, loading, loadingMore, allLoaded, error } = useProducts();
     const { cart, addToCart, removeFromCart, updateQuantity } = useCart();
     const activeFilterSubcategories = useMemo(() => (
         selectedSubcategory ? [selectedSubcategory] : selectedFilterSubcategories
     ), [selectedSubcategory, selectedFilterSubcategories]);
+
+    // Persist the browse state so a reload lands on the same view. Written on
+    // every change; the restored values above only seed the initial render.
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        saveBrowseState(window.sessionStorage, {
+            categoryId: selectedCategory === 'all' ? null : selectedCategory,
+            subcategoryId: selectedSubcategory,
+            brandId: selectedBrand?.id ?? selectedBrand ?? null,
+            brandParam: null,
+            showSubcategoryView,
+            filterSubcategoryIds: selectedFilterSubcategories,
+            tagIds: selectedTags,
+            brandNames: selectedBrands,
+        });
+    }, [
+        selectedCategory,
+        selectedSubcategory,
+        selectedBrand,
+        showSubcategoryView,
+        selectedFilterSubcategories,
+        selectedTags,
+        selectedBrands,
+    ]);
 
     // --- Browser back button / swipe support ---
     // Push a history entry when entering a deeper view
@@ -204,6 +251,23 @@ export default function Home() {
 
     // Fetch subcategories when category changes
     useEffect(() => {
+        // On the very first run after a reload we restored the browse state
+        // from storage; do not wipe it — just refresh the subcategory list.
+        if (skipCategoryResetRef.current) {
+            skipCategoryResetRef.current = false;
+            if (selectedCategory && selectedCategory !== 'all') {
+                setLoadingSubcategories(true);
+                productService.getSubcategoriesWithImages(selectedCategory)
+                    .then(data => setSubcategories(data))
+                    .catch(err => {
+                        console.error('Failed to fetch subcategories:', err);
+                        setSubcategories([]);
+                    })
+                    .finally(() => setLoadingSubcategories(false));
+            }
+            return;
+        }
+
         if (intentionalNavRef.current.navigating) {
             const targetSubcat = intentionalNavRef.current.subcategoryId;
             intentionalNavRef.current = { subcategoryId: null, navigating: false };
@@ -412,6 +476,16 @@ export default function Home() {
             cancelled = true;
         };
     }, []);
+
+    // The brand list is fetched asynchronously, so a restored brand id has no
+    // matching object on the first render. Resolve it once brands arrive, and
+    // drop it if the brand no longer exists.
+    useEffect(() => {
+        if (!selectedBrand || typeof selectedBrand === 'object') return;
+        if (brands.length === 0) return;
+        const match = brands.find(b => String(b.id) === String(selectedBrand));
+        setSelectedBrand(match || null);
+    }, [brands, selectedBrand]);
 
     // Open a brand view when arriving with ?brand=<id|name> (e.g. from a product page)
     useEffect(() => {
