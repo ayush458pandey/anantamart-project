@@ -140,6 +140,9 @@ export default function OrderTracking({ order, onClose }) {
                     <p className="font-bold">
                       {new Date(order.scheduled_date || Date.now() + 3*24*60*60*1000).toLocaleDateString('en-IN')}
                     </p>
+                    {order.is_backorder && (
+                      <p className="text-xs text-amber-600 mt-0.5">Made to order</p>
+                    )}
                   </div>
                 </div>
               </div>

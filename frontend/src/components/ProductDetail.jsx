@@ -244,12 +244,11 @@ export default function ProductDetail({ product, onClose, onAddToCart, onBrandCl
 
     // Stock guard: the server rejects an over-stock add with 400, so catch it
     // here with a message that says what is actually wrong.
-    if (!hasVariantOptions && totalQuantity > effectiveStock) {
-      toast.error(
-        effectiveStock > 0
-          ? `Only ${effectiveStock} in stock`
-          : 'This product is out of stock'
-      );
+    //
+    // A stock-0 product is made to order and delivered in 7 days, so it is
+    // allowed through instead of being blocked.
+    if (!hasVariantOptions && effectiveStock > 0 && totalQuantity > effectiveStock) {
+      toast.error(`Only ${effectiveStock} in stock`);
       return;
     }
 
@@ -754,19 +753,22 @@ export default function ProductDetail({ product, onClose, onAddToCart, onBrandCl
                   <button
                     onClick={handleAddToCart}
                     className={`w-full font-bold py-3.5 rounded-xl transition-colors flex items-center justify-center gap-2 mt-4 ${
-                      totalQuantity > 0 && (hasVariantOptions || effectiveStock > 0)
+                      totalQuantity > 0
                         ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
                         : 'bg-gray-200 text-gray-500 cursor-not-allowed'
                     }`}
-                    disabled={totalQuantity === 0 || (!hasVariantOptions && effectiveStock <= 0)}
+                    disabled={totalQuantity === 0}
                   >
                     <ShoppingCart className="w-5 h-5" />
-                    {!hasVariantOptions && effectiveStock <= 0
-                      ? 'Out of Stock'
-                      : totalQuantity === 0
-                        ? (hasColors ? 'Select variants to add' : hasVariantOptions ? 'Choose options to add' : 'Add to Cart')
-                        : `Add ${totalQuantity} item${totalQuantity > 1 ? 's' : ''} to Cart`}
+                    {totalQuantity === 0
+                      ? (hasColors ? 'Select variants to add' : hasVariantOptions ? 'Choose options to add' : 'Add to Cart')
+                      : `Add ${totalQuantity} item${totalQuantity > 1 ? 's' : ''} to Cart`}
                   </button>
+                  {!hasVariantOptions && effectiveStock <= 0 && (
+                    <p className="text-xs text-amber-600 mt-2 text-center">
+                      Made to order — delivered in 7 days
+                    </p>
+                  )}
                 </div>
 
                 {/* Card 3 — Highlights */}
@@ -786,7 +788,10 @@ export default function ProductDetail({ product, onClose, onAddToCart, onBrandCl
                       value={formatMoq(effectiveMoq, product.unit)}
                     />
                     <DetailRow label="Case Size" value={formatCaseSize(effectiveCaseSize, product.unit)} />
-                    <DetailRow label="Stock Available" value={`${effectiveStock} units`} />
+                    <DetailRow
+                      label="Stock Available"
+                      value={effectiveStock > 0 ? `${effectiveStock} units` : 'Made to order (7 days)'}
+                    />
                   </div>
                 </div>
 

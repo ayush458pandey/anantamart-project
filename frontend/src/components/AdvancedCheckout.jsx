@@ -395,6 +395,11 @@ export default function AdvancedCheckout({ cart, onClose }) {
             <p className="text-sm text-gray-500 mb-6">
               Total Amount: <span className="font-bold text-emerald-600">₹{total.toFixed(2)}</span>
             </p>
+            {completedOrder?.is_backorder && (
+              <p className="text-sm text-amber-600 mb-4">
+                Some items are made to order — expected delivery in 7 days.
+              </p>
+            )}
             <p className="text-sm text-gray-600 mb-6">
               You will receive order confirmation via email and SMS shortly.
             </p>
@@ -894,8 +899,8 @@ export default function AdvancedCheckout({ cart, onClose }) {
                 <AlertCircle className="w-7 h-7 text-amber-600" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-gray-800">Stock Unavailable</h3>
-                <p className="text-sm text-gray-500">Some items are currently out of stock</p>
+                <h3 className="text-lg font-bold text-gray-800">Item Unavailable</h3>
+                <p className="text-sm text-gray-500">Some items in your cart are no longer available</p>
               </div>
             </div>
 

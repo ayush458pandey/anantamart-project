@@ -31,8 +31,12 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
     // column can lag behind `stock` for rows edited outside save() (bulk
     // updates, imports), which showed "In Stock" on sold-out products and let
     // the ADD button fire a request the server rejects with 400.
+    //
+    // A stock-0 product is still orderable: it is made to order and delivered
+    // in 7 days, so the card shows "Made to Order" instead of blocking the add.
     const stock = Number(product.stock) || 0;
     const isOutOfStock = stock <= 0;
+    const isMadeToOrder = isOutOfStock;
 
     // Products with structured variants (size / colour / etc.) must be configured
     // on the detail page before adding, so the grid routes there instead.
@@ -71,9 +75,9 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
 
     // Add to cart (Initial Add) — uses addToCart (POST, creates item)
     const handleAdd = () => {
-        if (isOutOfStock) return;
-        // Never ask for more than is in stock: the server rejects it with 400.
-        const qty = Math.min(step, stock);
+        // A stock-0 product is made to order, so the add is allowed. Only clamp
+        // the quantity when there is stock to clamp against.
+        const qty = stock > 0 ? Math.min(step, stock) : step;
         onAddToCart(product.id, qty);
     };
 
@@ -81,7 +85,7 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
     const handleIncrement = () => {
         if (cartItem && updateQuantity) {
             const next = quantity + step;
-            if (next > stock) return;
+            if (stock > 0 && next > stock) return;
             updateQuantity(cartItem.id, next);
         }
     };
@@ -141,11 +145,11 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
                     badge because the two do not fit side by side on a 2-up
                     mobile card. */}
                 <div className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 z-10 flex flex-col items-start gap-1">
-                    <span className={`text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full ${isOutOfStock
-                        ? 'bg-orange-500 text-white'
+                    <span className={`text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full ${isMadeToOrder
+                        ? 'bg-amber-500 text-white'
                         : 'bg-green-600 text-white'
                         }`}>
-                        {isOutOfStock ? 'Out of Stock' : 'In Stock'}
+                        {isMadeToOrder ? 'Made to Order' : 'In Stock'}
                     </span>
                     <span className="text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-white/95 text-emerald-700 shadow-sm">
                         MOQ {formatMoq(moq, unitLabel)}
@@ -213,17 +217,6 @@ export default function ProductCard({ product, cart, onAddToCart, removeFromCart
                             className="bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg shadow-lg active:scale-95 transition-all text-xs sm:text-sm touch-manipulation"
                         >
                             Choose
-                        </button>
-                    ) : !cartItem && isOutOfStock ? (
-                        /* Sold out: the server rejects the add with 400, so do not
-                           offer a button that can only fail. */
-                        <button
-                            type="button"
-                            disabled
-                            aria-label={`${product.name} is out of stock`}
-                            className="bg-gray-200 text-gray-500 font-bold px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm cursor-not-allowed"
-                        >
-                            Out of Stock
                         </button>
                     ) : !cartItem ? (
                         /* STATE 1: NOT IN CART - Show ADD Button */
