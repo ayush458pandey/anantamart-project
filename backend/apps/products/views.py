@@ -592,13 +592,9 @@ class SubcategoryViewSet(viewsets.ReadOnlyModelViewSet):
     filterset_fields = ['category']
     
     def get_queryset(self):
-        return super().get_queryset().annotate(
-            _product_count=Count(
-                'products',
-                filter=Q(products__is_active=True),
-                distinct=True,
-            )
-        )
+        # Counting is done by SubcategorySerializer, which unions the home
+        # products with the extra-subcategory opt-ins.
+        return super().get_queryset()
     
     def get_serializer_context(self):
         """Add request context to serializer for image URLs"""
