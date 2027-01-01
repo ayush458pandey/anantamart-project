@@ -28,7 +28,8 @@ class ProductViewSet(viewsets.ModelViewSet):
     ).select_related(
         'category', 'subcategory', 'brand_ref'
     ).prefetch_related(
-        'tiers', 'images', 'tags__group', 'tags__subcategories', 'variants'
+        'tiers', 'images', 'tags__group', 'tags__subcategories', 'variants',
+        'extra_subcategories',
     )
     queryset = base_queryset
     serializer_class = ProductSerializer
@@ -85,7 +86,9 @@ class ProductViewSet(viewsets.ModelViewSet):
         if self.action == 'list':
             queryset = queryset.prefetch_related(None).select_related(
                 'category', 'subcategory', 'brand_ref'
-            ).prefetch_related('tags__group', 'tags__subcategories', 'variants')
+            ).prefetch_related(
+                'tags__group', 'tags__subcategories', 'variants', 'extra_subcategories'
+            )
 
         # A deactivated category is no longer sold, so its products must not
         # appear on the storefront. Staff keep full visibility for management.
@@ -103,12 +106,17 @@ class ProductViewSet(viewsets.ModelViewSet):
                     Q(brand_ref__isnull=True, brand__in=brand_list)
                 )
         
-        # Filter by multiple subcategories
+        # Filter by multiple subcategories. A product can also be listed under
+        # extra subcategories, so a subcategory page includes both its home
+        # products and the ones that only opted in via extra_subcategories.
         subcategories = self.request.query_params.get('subcategories', '')
         if subcategories:
             subcategory_list = [int(s.strip()) for s in subcategories.split(',') if s.strip().isdigit()]
             if subcategory_list:
-                queryset = queryset.filter(subcategory_id__in=subcategory_list)
+                queryset = queryset.filter(
+                    Q(subcategory_id__in=subcategory_list) |
+                    Q(extra_subcategories__id__in=subcategory_list)
+                ).distinct()
         
         # Filter by price range (inclusive). Lets the storefront ask the server
         # for a slice instead of downloading the whole catalogue.
@@ -191,6 +199,7 @@ class ProductViewSet(viewsets.ModelViewSet):
             | Q(brand_ref__name__icontains=query)
             | Q(category__name__icontains=query)
             | Q(subcategory__name__icontains=query)
+            | Q(extra_subcategories__name__icontains=query)
         ).distinct()
 
         limit = min(int(request.query_params.get('limit', 20) or 20), 50)
@@ -381,7 +390,10 @@ class ProductViewSet(viewsets.ModelViewSet):
         
         # If subcategories are selected, filter brands based on those subcategories
         if subcategory_list:
-            products_for_brands = products.filter(subcategory_id__in=subcategory_list)
+            products_for_brands = products.filter(
+                Q(subcategory_id__in=subcategory_list) |
+                Q(extra_subcategories__id__in=subcategory_list)
+            ).distinct()
         else:
             products_for_brands = products
         
@@ -399,19 +411,19 @@ class ProductViewSet(viewsets.ModelViewSet):
                 continue
             brand_counts[brand_name] = brand_counts.get(brand_name, 0) + 1
         
-        # Get all subcategories with counts (always show all subcategories for the category)
+        # Get all subcategories with counts (always show all subcategories for the category).
+        # A product is counted under a subcategory when it is the product's home
+        # subcategory or one of its extra subcategories, counted once per sub.
         subcategories = Subcategory.objects.filter(
             category_id=category_id,
             is_active=True
-        ).annotate(
-            count=Count(
-                'products',
-                filter=Q(products__is_active=True) & (
-                    Q(products__brand_ref__isnull=True) |
-                    Q(products__brand_ref__is_active=True)
-                )
-            )
         ).order_by('name')
+
+        def _subcategory_count(sub):
+            return Product.objects.filter(
+                Q(subcategory=sub) | Q(extra_subcategories=sub),
+                is_active=True,
+            ).filter(ACTIVE_BRAND_OR_UNBRANDED).distinct().count()
         
         # Resolve the full Brand records so the UI can render logos. The legacy
         # Product.brand string has no logo, so fall back to the linked Brand.
@@ -448,7 +460,7 @@ class ProductViewSet(viewsets.ModelViewSet):
                 {
                     'id': s.id,
                     'name': s.name,
-                    'count': s.count
+                    'count': _subcategory_count(s)
                 }
                 for s in subcategories
             ],
@@ -566,9 +578,7 @@ class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
     def subcategories(self, request, pk=None):
         """Get all subcategories for a specific category with images"""
         category = self.get_object()
-        subcategories = category.subcategories.filter(is_active=True).annotate(
-            _product_count=Count('products', filter=Q(products__is_active=True))
-        )
+        subcategories = category.subcategories.filter(is_active=True)
         serializer = SubcategorySerializer(subcategories, many=True, context={'request': request})
         return Response(serializer.data)
 
@@ -583,7 +593,11 @@ class SubcategoryViewSet(viewsets.ReadOnlyModelViewSet):
     
     def get_queryset(self):
         return super().get_queryset().annotate(
-            _product_count=Count('products', filter=Q(products__is_active=True))
+            _product_count=Count(
+                'products',
+                filter=Q(products__is_active=True),
+                distinct=True,
+            )
         )
     
     def get_serializer_context(self):

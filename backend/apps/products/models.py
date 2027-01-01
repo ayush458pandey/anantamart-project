@@ -155,6 +155,11 @@ class Product(models.Model):
     )
     variant_display_type = models.CharField(max_length=50, default='dropdown', blank=True, help_text="How to display variants")
     tags = models.ManyToManyField('ProductTag', blank=True, related_name='products', help_text="Filterable attribute tags")
+    extra_subcategories = models.ManyToManyField(
+        Subcategory, blank=True, related_name='extra_products',
+        help_text="Also list this product under these subcategories. "
+                  "The Subcategory field above stays the product's home subcategory.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     

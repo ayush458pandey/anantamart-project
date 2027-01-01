@@ -43,7 +43,15 @@ class SubcategorySerializer(OptimizedImageMixin, serializers.ModelSerializer):
     
     def get_product_count(self, obj):
         # Use pre-annotated count from viewset queryset (avoids N+1)
-        return getattr(obj, '_product_count', obj.products.filter(is_active=True).count())
+        annotated = getattr(obj, '_product_count', None)
+        if annotated is not None:
+            return annotated
+        # A product is listed under a subcategory via its home subcategory or
+        # via extra_subcategories, so the union must be de-duplicated.
+        home_ids = set(obj.products.filter(is_active=True).values_list('id', flat=True))
+        extra_ids = set(obj.extra_products.filter(is_active=True).values_list('id', flat=True))
+        return len(home_ids | extra_ids)
+
 
 class BrandSerializer(OptimizedImageMixin, serializers.ModelSerializer):
     logo_url = serializers.SerializerMethodField()
@@ -192,6 +200,8 @@ class ProductVariantSerializer(OptimizedImageMixin, serializers.ModelSerializer)
 class ProductSerializer(OptimizedImageMixin, serializers.ModelSerializer):
     category_name = serializers.CharField(source='category.name', read_only=True)
     subcategory_name = serializers.CharField(source='subcategory.name', read_only=True, allow_null=True)
+    subcategory_ids = serializers.SerializerMethodField()
+    extra_subcategories = serializers.SerializerMethodField()
     brand = serializers.SerializerMethodField()
     brand_name = serializers.SerializerMethodField()
     brand_logo = serializers.SerializerMethodField()
@@ -213,7 +223,8 @@ class ProductSerializer(OptimizedImageMixin, serializers.ModelSerializer):
     class Meta:
         model = Product
         fields = [
-            'id', 'name', 'slug', 'sku', 'category', 'category_name', 'subcategory', 'subcategory_name', 'description',
+            'id', 'name', 'slug', 'sku', 'category', 'category_name', 'subcategory', 'subcategory_name',
+            'subcategory_ids', 'extra_subcategories', 'description',
             'brand', 'brand_ref', 'brand_name', 'brand_logo', 'product_type', 'key_features', 'key_features_list',
             'available_colors', 'available_colors_list',
             'ingredients', 'packaging_type', 'dietary_preference',
@@ -239,6 +250,25 @@ class ProductSerializer(OptimizedImageMixin, serializers.ModelSerializer):
             data['mrp'] = None
             data['tiers'] = []
         return data
+
+    def get_subcategory_ids(self, obj):
+        """Every subcategory listing this product appears under.
+
+        The home subcategory comes first so callers that want the primary
+        display value can take the head of the list.
+        """
+        ids = [obj.subcategory_id] if obj.subcategory_id else []
+        ids.extend(
+            sub_id for sub_id in obj.extra_subcategories.values_list('id', flat=True)
+            if sub_id not in ids
+        )
+        return ids
+
+    def get_extra_subcategories(self, obj):
+        return [
+            {'id': sub.id, 'name': sub.name, 'category': sub.category_id}
+            for sub in obj.extra_subcategories.all()
+        ]
 
     def get_variants(self, obj):
         """Only active variants, serialized with request context for absolute image URLs."""
@@ -455,6 +485,9 @@ class ProductWriteSerializer(serializers.ModelSerializer):
     subcategory_name = serializers.CharField(
         write_only=True, required=False, allow_blank=True, default=''
     )
+    extra_subcategory_names = serializers.ListField(
+        child=serializers.CharField(), write_only=True, required=False, default=list
+    )
     brand_name = serializers.CharField(
         write_only=True, required=False, allow_blank=True, default=''
     )
@@ -475,7 +508,7 @@ class ProductWriteSerializer(serializers.ModelSerializer):
         model = Product
         fields = [
             'name', 'sku', 'description',
-            'category_name', 'subcategory_name', 'brand_name', 'tag_names',
+            'category_name', 'subcategory_name', 'extra_subcategory_names', 'brand_name', 'tag_names',
             'base_price', 'mrp', 'purchase_price', 'price_on_request', 'tax_rate', 'hsn_code',
             'moq', 'case_size', 'stock', 'stock_status', 'unit', 'weight',
             'product_type', 'key_features', 'available_colors',
@@ -602,6 +635,40 @@ class ProductWriteSerializer(serializers.ModelSerializer):
             })
         return matches[0]
 
+    def _resolve_extra_subcategories(self, names, category, home_subcategory):
+        """Resolve names to subcategories in the same category.
+
+        The home subcategory is skipped: a product already appears there, so
+        listing it again as an extra would be a no-op.
+        """
+        resolved = []
+        errors = []
+        for raw_name in names or []:
+            name = (raw_name or '').strip()
+            if not name:
+                continue
+            matches = list(Subcategory.objects.filter(
+                name__iexact=name, category=category, is_active=True
+            ))
+            if not matches:
+                errors.append({
+                    'code': 'subcategory_not_found',
+                    'detail': f"Subcategory '{name}' does not exist in category '{category.name}'.",
+                    'suggestion': 'Create the subcategory in admin, then retry.',
+                })
+            elif len(matches) > 1:
+                errors.append({
+                    'code': 'subcategory_ambiguous',
+                    'detail': f"Subcategory name '{name}' is ambiguous.",
+                })
+            else:
+                if home_subcategory is None or matches[0].id != home_subcategory.id:
+                    resolved.append(matches[0])
+        if errors:
+            raise serializers.ValidationError({'extra_subcategory_names': errors})
+        return resolved
+
+
     def _resolve_brand(self, name):
         name = (name or '').strip()
         if not name:
@@ -664,6 +731,10 @@ class ProductWriteSerializer(serializers.ModelSerializer):
         )
         if subcategory is not None:
             attrs['subcategory'] = subcategory
+
+        attrs['_extra_subcategories'] = self._resolve_extra_subcategories(
+            attrs.pop('extra_subcategory_names', []), category, subcategory
+        )
 
         brand = self._resolve_brand(attrs.pop('brand_name', ''))
         if brand is not None:
@@ -770,11 +841,15 @@ class ProductWriteSerializer(serializers.ModelSerializer):
         tiers_data = validated_data.pop('tiers', [])
         variants_data = validated_data.pop('variants', [])
         tags = validated_data.pop('_tags', [])
+        extra_subcategories = validated_data.pop('_extra_subcategories', [])
 
         product = Product.objects.create(**validated_data)
 
         if tags:
             product.tags.set(tags)
+
+        if extra_subcategories:
+            product.extra_subcategories.set(extra_subcategories)
 
         if images_data:
             has_primary = any(img.get('is_primary') for img in images_data)

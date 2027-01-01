@@ -340,7 +340,7 @@ class ProductAdmin(admin.ModelAdmin):
     
     fieldsets = (
         ('Basic Information', {
-            'fields': ('name', 'sku', 'category', 'subcategory', 'description', 'tags', 'is_active')
+            'fields': ('name', 'sku', 'category', 'subcategory', 'extra_subcategories', 'description', 'tags', 'is_active')
         }),
         ('Product Details', {
             'fields': ('brand_ref', 'product_type', 'available_colors', 'key_features', 'ingredients', 
@@ -371,7 +371,7 @@ class ProductAdmin(admin.ModelAdmin):
     )
     
     inlines = [ProductImageInline, PriceTierInline, ProductVariantInline]
-    filter_horizontal = ['tags']
+    filter_horizontal = ['tags', 'extra_subcategories']
 
 @admin.register(ProductImage)
 class ProductImageAdmin(admin.ModelAdmin):
