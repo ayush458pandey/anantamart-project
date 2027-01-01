@@ -5,6 +5,7 @@ import { useAuth } from '../context/useAuth';
 import { useCart } from '../context/useCart';
 import { useComparison } from '../context/useComparison';
 import NavButton from './NavButton';
+import { goHomeRoot } from '../utils/browseState';
 
 export default function BottomNav() {
     const navigate = useNavigate();
@@ -23,7 +24,7 @@ export default function BottomNav() {
                         icon={Package}
                         label="Catalog"
                         active={currentPath === '/'}
-                        onClick={() => navigate('/')}
+                        onClick={() => goHomeRoot(navigate)}
                     />
                     <NavButton
                         icon={FileText}

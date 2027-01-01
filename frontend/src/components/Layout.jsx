@@ -15,6 +15,7 @@ import { useCart } from '../context/useCart';
 import { useAuth } from '../context/useAuth';
 import Footer from './Footer';
 import BottomNav from './BottomNav';
+import { goHomeRoot } from '../utils/browseState';
 
 export default function Layout() {
     const navigate = useNavigate();
@@ -88,7 +89,10 @@ export default function Layout() {
 
                 <div className="max-w-7xl mx-auto px-3 sm:px-4 py-1 sm:py-4">
                     <div className="flex items-center justify-between sm:justify-start gap-2 sm:gap-4 sm:mb-0">
-                        <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0 cursor-pointer" onClick={() => window.location.href = '/'}>
+                        <div
+                            className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0 cursor-pointer"
+                            onClick={() => goHomeRoot(navigate)}
+                        >
                             <img
                                 src="/anantamart-logo.png"
                                 alt="Anantamart"
@@ -101,7 +105,7 @@ export default function Layout() {
 
                         <div className="hidden sm:flex flex-1 max-w-2xl min-w-0 min-h-10" id="desktop-search-container">
                             {location.pathname !== '/' && (
-                                <div className="flex items-center bg-gray-100 rounded-lg px-3 py-2 w-full cursor-pointer" onClick={() => navigate('/')}>
+                                <div className="flex items-center bg-gray-100 rounded-lg px-3 py-2 w-full cursor-pointer" onClick={() => goHomeRoot(navigate)}>
                                     <Search className="w-5 h-5 text-gray-400 flex-shrink-0" />
                                     <span className="flex-1 ml-2 text-gray-400 text-base">Search products...</span>
                                 </div>
@@ -112,7 +116,7 @@ export default function Layout() {
                             here so it sits between the logo and the cart. */}
                         <div className="flex-1 min-w-0 sm:hidden" id="mobile-search-slot">
                             {location.pathname !== '/' && (
-                                <div className="flex items-center bg-gray-100 rounded-lg px-2.5 py-1.5 cursor-pointer" onClick={() => navigate('/')}>
+                                <div className="flex items-center bg-gray-100 rounded-lg px-2.5 py-1.5 cursor-pointer" onClick={() => goHomeRoot(navigate)}>
                                     <Search className="w-4 h-4 text-gray-400 flex-shrink-0" />
                                     <span className="flex-1 ml-2 text-gray-400 text-sm truncate">Search products...</span>
                                 </div>

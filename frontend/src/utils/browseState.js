@@ -79,6 +79,26 @@ export function clearBrowseState(storage) {
     }
 }
 
+/** Fired when something outside Home wants the catalogue back at the root. */
+export const BROWSE_RESET_EVENT = 'anantamart:browse-reset';
+
+/**
+ * "Take me home": forget the saved browse state and tell any mounted
+ * catalogue view to reset itself. Used by the logo, the search placeholder
+ * and the bottom-nav Catalog tab.
+ *
+ * Without the in-page signal the logo click reloaded the same URL and the
+ * restore logic put the user back in the subcategory they were trying to
+ * leave.
+ */
+export function goHomeRoot(navigate) {
+    clearBrowseState(typeof window !== 'undefined' ? window.sessionStorage : null);
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event(BROWSE_RESET_EVENT));
+    }
+    if (navigate) navigate('/');
+}
+
 /** True when the state describes anything other than the homepage root. */
 export function isFilteredBrowseState(state) {
     if (!state) return false;

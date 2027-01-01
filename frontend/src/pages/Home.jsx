@@ -22,7 +22,7 @@ import TagDirectory from '../components/TagDirectory';
 import TagSidebar from '../components/TagSidebar';
 import { UNTAGGED_TAG_ID } from '../utils/tagConstants';
 import { getOptimizedImageUrl } from '../utils/imageUtils';
-import { loadBrowseState, saveBrowseState } from '../utils/browseState';
+import { loadBrowseState, saveBrowseState, BROWSE_RESET_EVENT } from '../utils/browseState';
 
 import '../index.css';
 
@@ -216,6 +216,29 @@ export default function Home() {
         window.addEventListener('popstate', handlePopState);
         return () => window.removeEventListener('popstate', handlePopState);
     }, [selectedBrand, showAllBrands, selectedSubcategory, selectedCategory]);
+
+    // The logo, search placeholder and Catalog tab ask for "take me home".
+    // Reset every browse axis so the click leaves the subcategory instead of
+    // reloading back into it.
+    useEffect(() => {
+        const handleReset = () => {
+            setSelectedCategory('all');
+            setSelectedSubcategory(null);
+            setSelectedBrand(null);
+            setSelectedBrands([]);
+            setSelectedFilterSubcategories([]);
+            setSelectedTags([]);
+            setPriceRange({ min: '', max: '' });
+            setSearchQuery('');
+            setShowAllBrands(false);
+            setShowSubcategoryView(true);
+            setShowBrandRail(false);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        window.addEventListener(BROWSE_RESET_EVENT, handleReset);
+        return () => window.removeEventListener(BROWSE_RESET_EVENT, handleReset);
+    }, []);
 
     // Push history when navigating deeper
     const pushHistory = () => {
